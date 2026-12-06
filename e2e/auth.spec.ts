@@ -6,7 +6,7 @@ test("sign-in needs the password; a date of birth is not enough; passwords can b
   await signOut(page);
 
   // The sign-in page has a short pitch, and the password can be revealed.
-  await page.goto("/#/signin");
+  await page.goto("/signin");
   await expect(page.getByTestId("pitch")).toContainText("Matchday");
   await page.getByLabel("Password", { exact: true }).fill("peek-a-boo-1");
   await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "password");
@@ -28,7 +28,7 @@ test("sign-in needs the password; a date of birth is not enough; passwords can b
 
   await page.getByLabel("I don't have a password yet").uncheck();
   await signIn(page, "wen_auth");
-  await page.goto("/#/profile");
+  await page.goto("/profile");
   await page.getByLabel("Current password").fill(PASSWORD);
   await page.getByLabel("New password").fill("a different password");
   await page.getByRole("button", { name: "Change password" }).click();

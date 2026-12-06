@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { PASSWORD } from "./helpers.ts";
 
 test("sign-up: picking a cricket role (or pressing Enter early) doesn't create the account", async ({ page }) => {
-  await page.goto("/#/signup");
+  await page.goto("/signup");
   await page.getByLabel("Name", { exact: true }).fill("Cricket Fan");
   await page.getByLabel("Username").fill("fan_signup");
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);

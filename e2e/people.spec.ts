@@ -4,7 +4,7 @@ import { signIn, signOut, signUp } from "./helpers.ts";
 test("the super admin adds, renames, resets and deletes people", async ({ page }) => {
   test.setTimeout(90_000);
   await signUp(page, "Site Boss", "boss_people");
-  await page.goto("/#/people");
+  await page.goto("/people");
 
   // Add a person.
   await page.getByLabel("Name", { exact: true }).fill("Zed Zimmer");
@@ -34,7 +34,7 @@ test("the super admin adds, renames, resets and deletes people", async ({ page }
 
   // Delete them.
   await signIn(page, "boss_people");
-  await page.goto("/#/people");
+  await page.goto("/people");
   await page.getByRole("button", { name: "Delete Zed Zimmer" }).click();
   await page.getByRole("button", { name: "Delete account", exact: true }).click();
   await expect(page.getByTestId("people").getByText("@zed_renamed")).toHaveCount(0);
