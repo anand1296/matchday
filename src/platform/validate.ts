@@ -18,6 +18,14 @@ export function dobProblem(dob: string, now = new Date()): string | null {
   return null;
 }
 
+export function passwordProblem(password: string, username = ""): string | null {
+  const n = [...password].length;
+  if (n < 8) return "Choose a password of at least 8 characters.";
+  if (n > 128) return "Passwords can be up to 128 characters.";
+  if (username && password.toLowerCase() === username.toLowerCase()) return "Your password can't be your username.";
+  return null;
+}
+
 export function validateIdentity(input: { name: string; username: string; dob: string; email?: string | null; phone?: string | null }) {
   const name = input.name.trim();
   if (!name || name.length > 60) throw new ApiError("Enter your name (up to 60 characters).", "invalid");

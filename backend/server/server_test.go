@@ -73,6 +73,7 @@ func TestProtectedRoutesRequireSignIn(t *testing.T) {
 		{"POST", "/api/tournaments/abc/join"},
 		{"GET", "/api/people"},
 		{"PUT", "/api/people/u-1/role"},
+		{"PUT", "/api/me/password"},
 	} {
 		rec := do(h, c.method, c.path, `{}`, map[string]string{csrfHeader: "1"})
 		if rec.Code != http.StatusUnauthorized {
@@ -84,10 +85,11 @@ func TestProtectedRoutesRequireSignIn(t *testing.T) {
 func TestSignUpRejectsBadIdentityBeforeTouchingTheDatabase(t *testing.T) {
 	h := newTestServer(t).Handler()
 	cases := map[string]string{
-		"short username": `{"name":"Ana","username":"ab","dob":"1996-12-25","sports":[]}`,
-		"future dob":     `{"name":"Ana","username":"ana_x","dob":"2999-01-01","sports":[]}`,
-		"no name":        `{"name":" ","username":"ana_x","dob":"1996-12-25","sports":[]}`,
-		"bad email":      `{"name":"Ana","username":"ana_x","dob":"1996-12-25","email":"nope","sports":[]}`,
+		"short username": `{"name":"Ana","username":"ab","dob":"1996-12-25","password":"correct horse","sports":[]}`,
+		"future dob":     `{"name":"Ana","username":"ana_x","dob":"2999-01-01","password":"correct horse","sports":[]}`,
+		"no name":        `{"name":" ","username":"ana_x","dob":"1996-12-25","password":"correct horse","sports":[]}`,
+		"bad email":      `{"name":"Ana","username":"ana_x","dob":"1996-12-25","email":"nope","password":"correct horse","sports":[]}`,
+		"short password": `{"name":"Ana","username":"ana_x","dob":"1996-12-25","password":"short","sports":[]}`,
 		"bad json":       `{`,
 	}
 	for name, body := range cases {
@@ -210,5 +212,13 @@ func TestSuperadminComesFromConfig(t *testing.T) {
 	}
 	if none := newTestServer(t); none.roleFor("boss") != store.RoleUser {
 		t.Error("with no SUPERADMIN_USERNAME nobody is superadmin")
+	}
+}
+
+func TestPasswordRules(t *testing.T) {
+	for pw, ok := range map[string]bool{"short": false, "12345678": true, "ana_x_ana": true, "Ana_X": false, "": false} {
+		if got := passwordProblem(pw, "ana_x") == ""; got != ok {
+			t.Errorf("passwordProblem(%q) ok=%v, want %v", pw, got, ok)
+		}
 	}
 }

@@ -26,7 +26,8 @@ func (s *Server) bootstrap(w http.ResponseWriter, r *http.Request) error {
 
 type signUpInput struct {
 	identityInput
-	Sports []sportRating `json:"sports"`
+	Password string        `json:"password"`
+	Sports   []sportRating `json:"sports"`
 }
 
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, userID string) error {
@@ -54,6 +55,9 @@ func (s *Server) signUp(w http.ResponseWriter, r *http.Request) error {
 	if aerr != nil {
 		return aerr
 	}
+	if msg := passwordProblem(in.Password, id.Username); msg != "" {
+		return invalid(msg)
+	}
 	sports, err := s.allSports(r.Context(), s.store.DB())
 	if err != nil {
 		return err
@@ -66,7 +70,11 @@ func (s *Server) signUp(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	user := &store.User{
+	hash, err := auth.HashPassword(in.Password)
+	if err != nil {
+		return err
+	}
+	user := &store.User{PasswordHash: hash,
 		ID: auth.ID("u", 10), Name: id.Name, Username: id.Username, DOB: id.DOB, Email: id.Email, Phone: id.Phone,
 		CreatedAt: s.now().UTC(), Sports: raw, Role: s.roleFor(id.Username),
 	}
@@ -86,7 +94,10 @@ func (s *Server) signUp(w http.ResponseWriter, r *http.Request) error {
 func (s *Server) logIn(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Username string `json:"username"`
-		DOB      string `json:"dob"`
+		Password string `json:"password"`
+		// DOB is only used once, by an account created before passwords existed, to prove it is theirs
+		// while they set their first password.
+		DOB string `json:"dob"`
 	}
 	if err := decode(w, r, smallBody, &in); err != nil {
 		return err
@@ -97,12 +108,42 @@ func (s *Server) logIn(w http.ResponseWriter, r *http.Request) error {
 	if !s.logins.allow("ip:"+s.clientIP(r), now) || !s.logins.allow("user:"+username, now) {
 		return newErr(http.StatusTooManyRequests, "rate_limited", "Too many sign-in attempts. Try again in a while.")
 	}
-	user, err := store.UserByLogin(r.Context(), s.store.DB(), username, in.DOB)
+	badLogin := newErr(http.StatusUnauthorized, "invalid_login", "We couldn't sign you in with that username and password.")
+	if len(in.Password) > 1024 {
+		return badLogin
+	}
+	user, err := store.UserByUsername(r.Context(), s.store.DB(), username)
+	if err == store.ErrNotFound {
+		auth.BurnPasswordCheck(in.Password)
+		return badLogin
+	}
 	if err != nil {
-		if err == store.ErrNotFound || dobProblem(in.DOB, now) != "" {
-			return newErr(http.StatusUnauthorized, "invalid_login", "We couldn't find that username and date of birth.")
-		}
 		return err
+	}
+	hash, err := store.PasswordHash(r.Context(), s.store.DB(), user.ID)
+	if err != nil {
+		return err
+	}
+	if hash != "" {
+		if !auth.CheckPassword(in.Password, hash) {
+			return badLogin
+		}
+	} else {
+		// An account from before passwords: their date of birth, once, lets them set a password.
+		if in.DOB != user.DOB {
+			auth.BurnPasswordCheck(in.Password)
+			return newErr(http.StatusUnauthorized, "invalid_login", "We couldn't sign you in. If you joined before passwords existed, tick \"I don't have a password yet\" and add your date of birth.")
+		}
+		if msg := passwordProblem(in.Password, user.Username); msg != "" {
+			return invalid(msg)
+		}
+		newHash, err := auth.HashPassword(in.Password)
+		if err != nil {
+			return err
+		}
+		if err := store.SetPasswordHash(r.Context(), s.store.DB(), user.ID, newHash); err != nil {
+			return err
+		}
 	}
 	if s.isSuperadmin(user.Username) && user.Role != store.RoleSuperadmin {
 		if err := store.SetRole(r.Context(), s.store.DB(), user.ID, store.RoleSuperadmin); err != nil {
@@ -115,6 +156,42 @@ func (s *Server) logIn(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	writeJSON(w, http.StatusOK, user)
+	return nil
+}
+
+func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) error {
+	user, err := requireUser(r)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Current string `json:"current"`
+		New     string `json:"new"`
+	}
+	if err := decode(w, r, smallBody, &in); err != nil {
+		return err
+	}
+	if !s.logins.allow("pw:"+user.ID, s.now()) {
+		return newErr(http.StatusTooManyRequests, "rate_limited", "Too many attempts. Try again in a while.")
+	}
+	hash, err := store.PasswordHash(r.Context(), s.store.DB(), user.ID)
+	if err != nil {
+		return err
+	}
+	if len(in.Current) > 1024 || !auth.CheckPassword(in.Current, hash) {
+		return newErr(http.StatusForbidden, "invalid_login", "Your current password isn't right.")
+	}
+	if msg := passwordProblem(in.New, user.Username); msg != "" {
+		return invalid(msg)
+	}
+	newHash, err := auth.HashPassword(in.New)
+	if err != nil {
+		return err
+	}
+	if err := store.SetPasswordHash(r.Context(), s.store.DB(), user.ID, newHash); err != nil {
+		return err
+	}
+	writeNoContent(w)
 	return nil
 }
 

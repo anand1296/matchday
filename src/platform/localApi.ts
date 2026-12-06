@@ -21,10 +21,13 @@ import {
   type UpdateTournamentInput,
   type User,
 } from "./types.ts";
-import { normaliseUsername, validateIdentity, validateSports, validateTournamentInput } from "./validate.ts";
+import { checkPassword, hashPassword } from "../lib/password.ts";
+import { normaliseUsername, passwordProblem, validateIdentity, validateSports, validateTournamentInput } from "./validate.ts";
 
 interface Db {
   users: User[];
+  /** Password hashes by user id. Kept apart from User so they never reach the UI. */
+  passwords?: Record<string, string>;
   sessionUserId: string | null;
   sports: SportDef[];
   tournaments: TournamentDoc[];
@@ -106,6 +109,8 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
       if (db.users.some((u) => u.username === id.username)) {
         throw new ApiError("That username is taken. Try another.", "conflict", 409);
       }
+      const weak = passwordProblem(input.password, id.username);
+      if (weak) throw new ApiError(weak, "invalid", 400);
       const sports = validateSports(input.sports, allSports(db)).map((s) =>
         normaliseRating(allSports(db).find((x) => x.id === s.sportId)!, s),
       );
@@ -113,18 +118,48 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
       const role = db.users.some((u) => u.role === "superadmin") ? "user" : "superadmin";
       const user: User = { id: uid("u"), role, ...id, createdAt: new Date(now()).toISOString(), sports };
       db.users.push(user);
+      db.passwords = { ...db.passwords, [user.id]: await hashPassword(input.password) };
       db.sessionUserId = user.id;
       write(db);
       return user;
     },
 
-    async signIn(username, dob) {
+    async signIn(username, password, dob) {
       const db = read();
-      const user = db.users.find((u) => u.username === normaliseUsername(username) && u.dob === dob);
-      if (!user) throw new ApiError("We couldn't find that username and date of birth.", "invalid_login", 401);
+      const bad = new ApiError("We couldn't sign you in with that username and password.", "invalid_login", 401);
+      const user = db.users.find((u) => u.username === normaliseUsername(username));
+      if (!user) throw bad;
+      const hash = db.passwords?.[user.id];
+      if (hash) {
+        if (!(await checkPassword(password, hash))) throw bad;
+      } else {
+        // An account from before passwords: their date of birth, once, lets them set one.
+        if (dob !== user.dob) {
+          throw new ApiError(
+            "We couldn't sign you in. If you joined before passwords existed, tick \"I don't have a password yet\" and add your date of birth.",
+            "invalid_login",
+            401,
+          );
+        }
+        const weak = passwordProblem(password, user.username);
+        if (weak) throw new ApiError(weak, "invalid", 400);
+        db.passwords = { ...db.passwords, [user.id]: await hashPassword(password) };
+      }
       db.sessionUserId = user.id;
       write(db);
       return user;
+    },
+
+    async changePassword(current, next) {
+      const db = read();
+      const user = requireUser(db);
+      if (!(await checkPassword(current, db.passwords?.[user.id]))) {
+        throw new ApiError("Your current password isn't right.", "invalid_login", 403);
+      }
+      const weak = passwordProblem(next, user.username);
+      if (weak) throw new ApiError(weak, "invalid", 400);
+      db.passwords = { ...db.passwords, [user.id]: await hashPassword(next) };
+      write(db);
     },
 
     async signOut() {

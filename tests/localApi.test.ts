@@ -18,10 +18,18 @@ function world() {
   const storage = memory();
   const clock = { now: Date.parse("2026-12-06T10:00:00Z") };
   const make = () => createLocalApi(storage, () => clock.now);
-  return { storage, clock, make };
+  /** Simulates an account saved before passwords existed. */
+  const forgetPassword = (userId: string) => {
+    const db = JSON.parse(storage.getItem("matchday:local:v1")!);
+    delete db.passwords[userId];
+    storage.setItem("matchday:local:v1", JSON.stringify(db));
+  };
+  return { storage, clock, make, forgetPassword };
 }
 
 const deadline = (clock: { now: number }, hours: number) => new Date(clock.now + hours * 3600_000).toISOString();
+
+const PW = "correct horse battery";
 
 async function rejects(p: Promise<unknown>, code?: string) {
   await assert.rejects(p, (e: unknown) => e instanceof ApiError && (!code || e.code === code));
@@ -33,30 +41,32 @@ describe("accounts", () => {
     api = world().make();
   });
   it("signs up with name, username and date of birth only", async () => {
-    const user = await api.signUp({ name: "Asha", username: "Asha_K", dob: "1995-03-04", sports: [] });
+    const user = await api.signUp({ name: "Asha", username: "Asha_K", dob: "1995-03-04", password: PW, sports: [] });
     assert.equal(user.username, "asha_k");
     assert.equal(user.email, null);
     assert.equal((await api.bootstrap()).user?.id, user.id);
   });
   it("signs in with username and date of birth, not with a wrong date", async () => {
-    await api.signUp({ name: "Asha", username: "asha", dob: "1995-03-04", sports: [] });
+    await api.signUp({ name: "Asha", username: "asha", dob: "1995-03-04", password: PW, sports: [] });
     await api.signOut();
-    await rejects(api.signIn("asha", "1995-03-05"), "invalid_login");
-    const user = await api.signIn("@Asha", "1995-03-04");
+    await rejects(api.signIn("asha", "not the password"), "invalid_login");
+    await rejects(api.signIn("nobody", PW), "invalid_login");
+    await rejects(api.signIn("asha", "1995-03-04"), "invalid_login");
+    const user = await api.signIn("@Asha", PW);
     assert.equal(user.name, "Asha");
   });
   it("rejects duplicate usernames and bad dates", async () => {
-    await api.signUp({ name: "A", username: "asha", dob: "1995-03-04", sports: [] });
-    await rejects(api.signUp({ name: "B", username: "ASHA", dob: "1990-01-01", sports: [] }), "conflict");
-    await rejects(api.signUp({ name: "B", username: "bob", dob: "2999-01-01", sports: [] }), "invalid");
-    await rejects(api.signUp({ name: "B", username: "bob", dob: "1990-02-31", sports: [] }), "invalid");
-    await rejects(api.signUp({ name: "", username: "bob", dob: "1990-02-01", sports: [] }), "invalid");
+    await api.signUp({ name: "A", username: "asha", dob: "1995-03-04", password: PW, sports: [] });
+    await rejects(api.signUp({ name: "B", username: "ASHA", dob: "1990-01-01", password: PW, sports: [] }), "conflict");
+    await rejects(api.signUp({ name: "B", username: "bob", dob: "2999-01-01", password: PW, sports: [] }), "invalid");
+    await rejects(api.signUp({ name: "B", username: "bob", dob: "1990-02-31", password: PW, sports: [] }), "invalid");
+    await rejects(api.signUp({ name: "", username: "bob", dob: "1990-02-01", password: PW, sports: [] }), "invalid");
   });
   it("stores per-sport ratings, with cricket specialisation and per-skill ratings", async () => {
     const user = await api.signUp({
       name: "Ravi",
       username: "ravi",
-      dob: "1990-01-01",
+      dob: "1990-01-01", password: PW,
       email: "ravi@example.com",
       sports: [
         { sportId: "chess", rating: 7 },
@@ -69,12 +79,12 @@ describe("accounts", () => {
     assert.equal(cricket.specialization, "bowler");
   });
   it("requires both cricket skills and a specialisation", async () => {
-    await rejects(api.signUp({ name: "R", username: "ravi", dob: "1990-01-01", sports: [{ sportId: "cricket", rating: 5 }] }), "invalid");
-    await rejects(api.signUp({ name: "R", username: "ravi", dob: "1990-01-01", sports: [{ sportId: "chess", rating: 11 }] }), "invalid");
+    await rejects(api.signUp({ name: "R", username: "ravi", dob: "1990-01-01", password: PW, sports: [{ sportId: "cricket", rating: 5 }] }), "invalid");
+    await rejects(api.signUp({ name: "R", username: "ravi", dob: "1990-01-01", password: PW, sports: [{ sportId: "chess", rating: 11 }] }), "invalid");
   });
   it("creates custom games for anyone signed in, with their own rating", async () => {
     await rejects(api.createSport({ ...sport("football"), name: "Kabaddi" }), "signed_out");
-    const user = await api.signUp({ name: "A", username: "asha", dob: "1995-03-04", sports: [] });
+    const user = await api.signUp({ name: "A", username: "asha", dob: "1995-03-04", password: PW, sports: [] });
     const kabaddi = await api.createSport({ ...sport("football"), name: "Kabaddi", id: "ignored", emoji: "🤼" });
     assert.equal(kabaddi.id, "custom-kabaddi");
     assert.equal(kabaddi.createdBy, user.id);
@@ -91,10 +101,10 @@ describe("tournament permissions and registration", () => {
     const asha = w.make();
     const ravi = w.make();
     // each api object shares storage, so sign in as whoever acts
-    const as = async (api: Api, username: string) => void (await api.signIn(username, "1990-01-01"));
-    await admin.signUp({ name: "Admin", username: "admin", dob: "1990-01-01", sports: [] });
-    await asha.signUp({ name: "Asha", username: "asha", dob: "1990-01-01", sports: [{ sportId: "table-tennis", rating: 8 }] });
-    await ravi.signUp({ name: "Ravi", username: "ravi", dob: "1990-01-01", sports: [] });
+    const as = async (api: Api, username: string) => void (await api.signIn(username, PW));
+    await admin.signUp({ name: "Admin", username: "admin", dob: "1990-01-01", password: PW, sports: [] });
+    await asha.signUp({ name: "Asha", username: "asha", dob: "1990-01-01", password: PW, sports: [{ sportId: "table-tennis", rating: 8 }] });
+    await ravi.signUp({ name: "Ravi", username: "ravi", dob: "1990-01-01", password: PW, sports: [] });
     const tt = sport("table-tennis");
     await as(admin, "admin");
     const created = await admin.createTournament({
@@ -138,7 +148,7 @@ describe("tournament permissions and registration", () => {
     w.clock.now += 25 * 3600_000;
     await rejects(asha.withdraw(id), "closed");
     const latecomer = w.make();
-    await latecomer.signIn("ravi", "1990-01-01");
+    await latecomer.signIn("ravi", PW);
     await rejects(latecomer.join(id, {}), "closed");
   });
 
@@ -146,7 +156,7 @@ describe("tournament permissions and registration", () => {
     const { w, admin, as, id } = await setup();
     for (const n of ["user1", "user2", "user3", "user4", "user5"]) {
       const a = w.make();
-      await a.signUp({ name: n, username: n, dob: "1990-01-01", sports: [] });
+      await a.signUp({ name: n, username: n, dob: "1990-01-01", password: PW, sports: [] });
       if (n === "user5") await rejects(a.join(id, {}), "full");
       else await a.join(id, {});
     }
@@ -202,7 +212,7 @@ describe("tournament permissions and registration", () => {
   it("team tournaments: join a team, start a team, or wait in the pool", async () => {
     const w = world();
     const admin = w.make();
-    await admin.signUp({ name: "Admin", username: "admin", dob: "1990-01-01", sports: [] });
+    await admin.signUp({ name: "Admin", username: "admin", dob: "1990-01-01", password: PW, sports: [] });
     const tt = sport("table-tennis");
     const t = await admin.createTournament({
       name: "Teams", sportId: "table-tennis", description: "",
@@ -211,11 +221,11 @@ describe("tournament permissions and registration", () => {
     const users = [] as Api[];
     for (const n of ["play1", "play2", "play3", "play4"]) {
       const a = w.make();
-      await a.signUp({ name: n, username: n, dob: "1990-01-01", sports: [] });
+      await a.signUp({ name: n, username: n, dob: "1990-01-01", password: PW, sports: [] });
       users.push(a);
     }
     const names = ["play1", "play2", "play3", "play4"];
-    const as = async (i: number) => void (await users[i].signIn(names[i], "1990-01-01"));
+    const as = async (i: number) => void (await users[i].signIn(names[i], PW));
     await as(0);
     await users[0].join(t.id, { newEntryName: "Smashers" });
     await as(1);
@@ -232,6 +242,47 @@ describe("tournament permissions and registration", () => {
   });
 });
 
+describe("passwords", () => {
+  it("needs a password of at least 8 characters, not the username", async () => {
+    const api = world().make();
+    await rejects(api.signUp({ name: "A", username: "asha", dob: "1995-03-04", password: "short", sports: [] }), "invalid");
+    await rejects(api.signUp({ name: "A", username: "asha_k1", dob: "1995-03-04", password: "ASHA_K1", sports: [] }), "invalid");
+  });
+
+  it("date of birth is not a way in once a password exists", async () => {
+    const w = world();
+    await w.make().signUp({ name: "A", username: "asha", dob: "1995-03-04", password: PW, sports: [] });
+    const other = w.make();
+    await rejects(other.signIn("asha", "wrong password", "1995-03-04"), "invalid_login");
+    await other.signIn("asha", PW);
+  });
+
+  it("changing a password needs the current one and replaces it", async () => {
+    const w = world();
+    const api = w.make();
+    await api.signUp({ name: "A", username: "asha", dob: "1995-03-04", password: PW, sports: [] });
+    await rejects(api.changePassword("nope nope nope", "a brand new one"), "invalid_login");
+    await rejects(api.changePassword(PW, "tiny"), "invalid");
+    await api.changePassword(PW, "a brand new one");
+    await rejects(w.make().signIn("asha", PW), "invalid_login");
+    await w.make().signIn("asha", "a brand new one");
+  });
+
+  it("an account from before passwords sets one with its date of birth, once", async () => {
+    const w = world();
+    const first = w.make();
+    const user = await first.signUp({ name: "Old", username: "oldtimer", dob: "1990-01-01", password: PW, sports: [] });
+    w.forgetPassword(user.id);
+    const api = w.make();
+    await rejects(api.signIn("oldtimer", PW), "invalid_login");
+    await rejects(api.signIn("oldtimer", PW, "1990-01-02"), "invalid_login");
+    await rejects(api.signIn("oldtimer", "tiny", "1990-01-01"), "invalid");
+    await api.signIn("oldtimer", "my new password", "1990-01-01");
+    await rejects(w.make().signIn("oldtimer", "1990-01-01", "1990-01-01"), "invalid_login");
+    await w.make().signIn("oldtimer", "my new password");
+  });
+});
+
 describe("roles: who may create tournaments", () => {
   const input = (clock: { now: number }) => ({
     name: "Cup",
@@ -244,8 +295,8 @@ describe("roles: who may create tournaments", () => {
 
   it("makes the first account the superadmin and everyone after a plain user", async () => {
     const w = world();
-    const boss = await w.make().signUp({ name: "Boss", username: "boss1", dob: "1990-01-01", sports: [] });
-    const other = await w.make().signUp({ name: "Other", username: "other", dob: "1990-01-01", sports: [] });
+    const boss = await w.make().signUp({ name: "Boss", username: "boss1", dob: "1990-01-01", password: PW, sports: [] });
+    const other = await w.make().signUp({ name: "Other", username: "other", dob: "1990-01-01", password: PW, sports: [] });
     assert.equal(boss.role, "superadmin");
     assert.equal(other.role, "user");
   });
@@ -253,10 +304,10 @@ describe("roles: who may create tournaments", () => {
   it("lets only admins create; players get 403 but can still read and join", async () => {
     const w = world();
     const boss = w.make();
-    await boss.signUp({ name: "Boss", username: "boss1", dob: "1990-01-01", sports: [] });
+    await boss.signUp({ name: "Boss", username: "boss1", dob: "1990-01-01", password: PW, sports: [] });
     const t = await boss.createTournament(input(w.clock));
     const player = w.make();
-    await player.signUp({ name: "Pat", username: "patty", dob: "1990-01-01", sports: [] });
+    await player.signUp({ name: "Pat", username: "patty", dob: "1990-01-01", password: PW, sports: [] });
     await rejects(player.createTournament(input(w.clock)), "forbidden");
     assert.equal((await player.listTournaments()).length, 1);
     const joined = await player.join(t.id, {});
@@ -266,31 +317,31 @@ describe("roles: who may create tournaments", () => {
   it("lets the superadmin grant and revoke admin, and nobody else", async () => {
     const w = world();
     const boss = w.make();
-    await boss.signUp({ name: "Boss", username: "boss1", dob: "1990-01-01", sports: [] });
+    await boss.signUp({ name: "Boss", username: "boss1", dob: "1990-01-01", password: PW, sports: [] });
     const pat = w.make();
-    const patUser = await pat.signUp({ name: "Pat", username: "patty", dob: "1990-01-01", sports: [] });
+    const patUser = await pat.signUp({ name: "Pat", username: "patty", dob: "1990-01-01", password: PW, sports: [] });
     await rejects(pat.listPeople(), "forbidden");
     await rejects(pat.setRole(patUser.id, "admin"), "forbidden");
 
-    await boss.signIn("boss1", "1990-01-01");
+    await boss.signIn("boss1", PW);
     assert.equal((await boss.listPeople()).length, 2);
     assert.equal((await boss.setRole(patUser.id, "admin")).role, "admin");
-    await pat.signIn("patty", "1990-01-01");
+    await pat.signIn("patty", PW);
     const made = await pat.createTournament(input(w.clock));
     assert.ok(made.viewer.isOwner);
     // An admin can't hand out admin rights.
     await rejects(pat.setRole(patUser.id, "user"), "forbidden");
 
-    await boss.signIn("boss1", "1990-01-01");
+    await boss.signIn("boss1", PW);
     assert.equal((await boss.setRole(patUser.id, "user")).role, "user");
-    await pat.signIn("patty", "1990-01-01");
+    await pat.signIn("patty", PW);
     await rejects(pat.createTournament(input(w.clock)), "forbidden");
   });
 
   it("never lets the superadmin's own role be changed", async () => {
     const w = world();
     const boss = w.make();
-    const me = await boss.signUp({ name: "Boss", username: "boss1", dob: "1990-01-01", sports: [] });
+    const me = await boss.signUp({ name: "Boss", username: "boss1", dob: "1990-01-01", password: PW, sports: [] });
     await rejects(boss.setRole(me.id, "user"), "invalid");
   });
 });

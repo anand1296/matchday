@@ -31,6 +31,8 @@ type User struct {
 	Phone     *string         `json:"phone"`
 	CreatedAt time.Time       `json:"createdAt"`
 	Sports    json.RawMessage `json:"sports"`
+	// PasswordHash is write-only: CreateUser stores it, reads never return it.
+	PasswordHash string `json:"-"`
 }
 
 const userColumns = `u.id, u.username, u.name, to_char(u.dob, 'YYYY-MM-DD'), u.email, u.phone, u.sports, u.created_at, u.role`
@@ -62,9 +64,9 @@ func CreateUser(ctx context.Context, q DBTX, u *User) error {
 		u.Sports = json.RawMessage(`[]`)
 	}
 	_, err := q.ExecContext(ctx,
-		`INSERT INTO users (id, username, name, dob, email, phone, sports, created_at, role)
-		 VALUES ($1, $2, $3, $4::date, $5, $6, $7::jsonb, $8, $9)`,
-		u.ID, u.Username, u.Name, u.DOB, u.Email, u.Phone, []byte(u.Sports), u.CreatedAt, u.Role)
+		`INSERT INTO users (id, username, name, dob, email, phone, sports, created_at, role, password_hash)
+		 VALUES ($1, $2, $3, $4::date, $5, $6, $7::jsonb, $8, $9, $10)`,
+		u.ID, u.Username, u.Name, u.DOB, u.Email, u.Phone, []byte(u.Sports), u.CreatedAt, u.Role, u.PasswordHash)
 	if isUniqueViolation(err) {
 		return ErrConflict
 	}
@@ -81,10 +83,20 @@ func UserByUsername(ctx context.Context, q DBTX, username string) (*User, error)
 	return scanUser(q.QueryRowContext(ctx, `SELECT `+userColumns+` FROM users u WHERE u.username = $1`, username))
 }
 
-// UserByLogin is the sign-in lookup: username plus date of birth.
-func UserByLogin(ctx context.Context, q DBTX, username, dob string) (*User, error) {
-	return scanUser(q.QueryRowContext(ctx,
-		`SELECT `+userColumns+` FROM users u WHERE u.username = $1 AND u.dob = $2::date`, username, dob))
+// PasswordHash returns the stored hash ("" for an account that has not set a password yet).
+func PasswordHash(ctx context.Context, q DBTX, id string) (string, error) {
+	var hash string
+	err := q.QueryRowContext(ctx, `SELECT password_hash FROM users WHERE id = $1`, id).Scan(&hash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return hash, err
+}
+
+// SetPasswordHash replaces an account's password hash.
+func SetPasswordHash(ctx context.Context, q DBTX, id, hash string) error {
+	_, err := q.ExecContext(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1`, id, hash)
+	return err
 }
 
 // UpdateProfile changes the editable profile fields.

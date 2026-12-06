@@ -82,10 +82,12 @@ type tv struct {
 	Matches []json.RawMessage `json:"matches"`
 }
 
+const testPassword = "correct horse battery"
+
 func signUp(t *testing.T, c *client, username string) {
 	t.Helper()
 	code := c.call("POST", "/auth/signup", map[string]any{
-		"name": strings.ToUpper(username[:1]) + username[1:], "username": username, "dob": "1996-12-25",
+		"name": strings.ToUpper(username[:1]) + username[1:], "username": username, "dob": "1996-12-25", "password": testPassword,
 		"sports": []map[string]any{{"sportId": "chess", "rating": 6}},
 	}, nil)
 	if code != http.StatusCreated {
@@ -104,11 +106,31 @@ func TestTournamentLifecycle(t *testing.T) {
 	}
 
 	// Duplicate usernames and wrong sign-ins are refused.
-	if code := newClient(t, ts.URL).call("POST", "/auth/signup", map[string]any{"name": "X", "username": "org" + suffix, "dob": "1990-01-01", "sports": []any{}}, nil); code != http.StatusConflict {
+	if code := newClient(t, ts.URL).call("POST", "/auth/signup", map[string]any{"name": "X", "username": "org" + suffix, "dob": "1990-01-01", "password": testPassword, "sports": []any{}}, nil); code != http.StatusConflict {
 		t.Errorf("duplicate username = %d", code)
 	}
-	if code := newClient(t, ts.URL).call("POST", "/auth/login", map[string]any{"username": "org" + suffix, "dob": "1990-01-01"}, nil); code != http.StatusUnauthorized {
-		t.Errorf("wrong dob = %d", code)
+	if code := newClient(t, ts.URL).call("POST", "/auth/login", map[string]any{"username": "org" + suffix, "password": "wrong password!"}, nil); code != http.StatusUnauthorized {
+		t.Errorf("wrong password = %d", code)
+	}
+	// A date of birth is no longer a way in once a password exists.
+	if code := newClient(t, ts.URL).call("POST", "/auth/login", map[string]any{"username": "org" + suffix, "dob": "1996-12-25", "password": "wrong password!"}, nil); code != http.StatusUnauthorized {
+		t.Errorf("dob with wrong password = %d", code)
+	}
+	if code := newClient(t, ts.URL).call("POST", "/auth/login", map[string]any{"username": "org" + suffix, "password": testPassword}, nil); code != http.StatusOK {
+		t.Errorf("right password = %d", code)
+	}
+	// Changing a password needs the current one.
+	if code := p1.call("PUT", "/me/password", map[string]any{"current": "nope nope nope", "new": "a brand new one"}, nil); code != http.StatusForbidden {
+		t.Errorf("change with wrong current = %d", code)
+	}
+	if code := p1.call("PUT", "/me/password", map[string]any{"current": testPassword, "new": "a brand new one"}, nil); code != http.StatusNoContent {
+		t.Errorf("change password = %d", code)
+	}
+	if code := newClient(t, ts.URL).call("POST", "/auth/login", map[string]any{"username": "plra" + suffix, "password": testPassword}, nil); code != http.StatusUnauthorized {
+		t.Errorf("old password after change = %d", code)
+	}
+	if code := newClient(t, ts.URL).call("POST", "/auth/login", map[string]any{"username": "plra" + suffix, "password": "a brand new one"}, nil); code != http.StatusOK {
+		t.Errorf("new password = %d", code)
 	}
 
 	// Only admins create tournaments: a plain user is refused until the superadmin promotes them.

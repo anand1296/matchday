@@ -32,9 +32,9 @@ It grew out of **Team Balancer**, which is still here: the original team balance
 ### People
 - **Join and withdraw before a deadline.** Players self-register; the organiser can add guests, edit, move, rename teams, auto-balance and remove anyone.
 - **Organisers** (the creator plus co-organisers) are the only ones who change scores. Everyone else gets a read-only view of rules, draw, fixtures and standings, with their own matches highlighted.
-- **Registration** needs three things: **name, username and date of birth**. Email and phone are optional. Nothing else is collected and nothing is used for anything other than running tournaments.
+- **Registration** needs **name, username, password and date of birth**. Email and phone are optional. Nothing else is collected and nothing is used for anything other than running tournaments.
 - **Per-sport self-ratings** (1 to 10) that feed seeding and team balancing. Cricket adds a **specialization** (batsman, bowler, all-rounder, wicket-keeper) and **per-skill ratings** (batting, bowling).
-- **Sign in with username + date of birth**: no password to forget. See [the trade-off](docs/DECISIONS.md#adr-3-username--date-of-birth-sign-in).
+- **Sign in with username + password.** Passwords are stored as salted PBKDF2-SHA256 hashes. The date of birth only tells people apart; it is not a credential. See [the decision](docs/DECISIONS.md#adr-3-username--date-of-birth-sign-in).
 
 ### Experience
 Responsive, keyboard-friendly, with Escape-to-close dialogs, live score validation, shareable hash URLs (`/#/t/k3m9xq`) and a refresh button for spectators.
@@ -135,7 +135,7 @@ docs/                      SPEC, ARCHITECTURE, DECISIONS
 
 ## 🔐 Privacy
 
-Required to register: **name, username, date of birth.** Optional: email, phone. Used only to sign you in and to let organisers see who is playing. No analytics, no tracking, no ads, no third-party scripts. You can delete your account at any time from your profile.
+Required to register: **name, username, password, date of birth.** Optional: email, phone. Used only to sign you in and to let organisers see who is playing. No analytics, no tracking, no ads, no third-party scripts. You can delete your account at any time from your profile.
 
 ## Roles
 

@@ -12,7 +12,7 @@ What Matchday does and the contract between the web app and the server. Local mo
 | email, phone | no | validated only if given |
 | sport ratings | no | per sport, 1 to 10; multi-skill sports (cricket) need a rating per skill and a specialization, and store the average as the overall rating |
 
-Sign-in is username + date of birth. Sessions are random tokens in an HttpOnly cookie; only their SHA-256 hash is stored. Writes must carry the `X-Matchday` header (CSRF defence).
+Sign-in is username + password (PBKDF2-SHA256 hash; `PUT /me/password` changes it). Accounts from before passwords sign in once with `dob` + a new password. Sessions are random tokens in an HttpOnly cookie; only their SHA-256 hash is stored. Writes must carry the `X-Matchday` header (CSRF defence).
 
 ## Tournament rules
 
@@ -74,4 +74,4 @@ League and group tables: points, then the head-to-head mini-table among tied ent
 
 ## Out of scope (for now)
 
-Payments, chat, notifications, passwords/passkeys, per-user privacy settings and video. See `docs/DECISIONS.md` for why username + date of birth is a deliberate trade-off.
+Payments, chat, notifications, passkeys, password reset by email, per-user privacy settings and video. See `docs/DECISIONS.md` for why username + date of birth is a deliberate trade-off.

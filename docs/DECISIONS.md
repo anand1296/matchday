@@ -53,3 +53,11 @@ Short records of the choices that shape Matchday, with their trade-offs.
 ## ADR: Only admins create tournaments
 
 Roles are `user`, `admin`, `superadmin`. Only admins and the superadmin create tournaments; everyone else can join and follow them. The superadmin is the account whose username matches `SUPERADMIN_USERNAME` (promoted on sign-up or sign-in) and cannot be changed through the API. The superadmin grants or revokes admin from the People page (`GET /people`, `PUT /people/{id}/role`). In local demo mode the first account is the superadmin. Per-tournament co-admins are unchanged.
+
+## ADR 3, amended: passwords replace date of birth
+
+**Decision.** Sign-in is username + password. The date of birth stays on the profile to tell people apart but is no longer a credential. Passwords are 8-128 characters and stored as `pbkdf2-sha256$iterations$salt$key` using only the Go standard library (no extra dependency); the iteration count is stored per hash so it can be raised later. Accounts created before passwords existed have an empty hash: the first sign-in supplies their date of birth once plus a new password, after which the date no longer works.
+
+**Why.** A date of birth is not a secret, and the superadmin account can grant admin, so it needed a real credential.
+
+**Left out on purpose.** Password reset by email (no email is required at sign-up). A forgotten password is cleared by the site admin: `UPDATE users SET password_hash = '' WHERE username = '...'`, after which the person uses the one-time date-of-birth path to choose a new one.

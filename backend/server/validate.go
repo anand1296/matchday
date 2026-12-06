@@ -185,3 +185,17 @@ func cleanText(s string, limit int) string {
 	}
 	return string(r)
 }
+
+// passwordProblem is the rule for new passwords: long enough to resist guessing, and not the username.
+func passwordProblem(password, username string) string {
+	n := len([]rune(password))
+	switch {
+	case n < 8:
+		return "Choose a password of at least 8 characters."
+	case n > 128:
+		return "Passwords can be up to 128 characters."
+	case strings.EqualFold(password, username):
+		return "Your password can't be your username."
+	}
+	return ""
+}
