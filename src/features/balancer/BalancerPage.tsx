@@ -1,17 +1,16 @@
-import PlayerForm from "./components/PlayerForm";
-import PlayerList from "./components/PlayerList";
-import TeamGrid from "./components/TeamGrid";
-import BalanceIndicator from "./components/BalanceIndicator";
-import { useLocalStorage } from "./hooks/useLocalStorage";
-import { useTeamBalancer } from "./hooks/useTeamBalancer";
-import type { Player, Team } from "./types";
+import PlayerForm from "../../components/PlayerForm";
+import PlayerList from "../../components/PlayerList";
+import TeamGrid from "../../components/TeamGrid";
+import BalanceIndicator from "../../components/BalanceIndicator";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { useTeamBalancer } from "../../hooks/useTeamBalancer";
+import type { Player, Team } from "../../types";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRef, useState } from "react";
-// import ThemeToggle from "./components/ThemeToggle";
-import "./App.css";
-import ConfirmationDialog from "./components/ConfirmationDialog";
+// import ThemeToggle from "../../components/ThemeToggle";
+import ConfirmationDialog from "../../components/ConfirmationDialog";
 
-export default function App() {
+export default function BalancerPage() {
   const [players, setPlayers] = useLocalStorage<Player[]>("players", []);
   const [numTeams, setNumTeams] = useLocalStorage<number>("numTeams", 2);
   const [teams, setTeams] = useLocalStorage<Team[]>("teams", []);
@@ -44,7 +43,7 @@ export default function App() {
     setPlayers([]);
     setTeams([]);
     setNumTeams(2);
-    localStorage.clear();
+    for (const key of ["players", "numTeams", "teams"]) localStorage.removeItem(key);
     setShowClearConfirm(false);
   };
 
@@ -55,7 +54,7 @@ export default function App() {
   const canGenerate = players.length >= 4;
 
   return (
-    <div className="min-h-screen w-full bg-linear-to-br from-emerald-50 to-indigo-50 flex flex-col items-center px-4 sm:px-6 md:px-12 py-10 overflow-x-hidden">
+    <div className="w-full flex flex-col items-center overflow-x-hidden">
       {/* toggle between light and dark mode */}
       {/* <ThemeToggle /> */}
       <div className="w-full max-w-6xl">
@@ -70,6 +69,7 @@ export default function App() {
         <p className="text-center text-gray-600 max-w-2xl mx-auto mb-8">
           Enter your players and their skill levels to automatically generate
           well-balanced teams. Perfect for games, hackathons, or fun matchups!
+          Matchday uses the same idea to balance teams inside tournaments.
         </p>
 
         <div

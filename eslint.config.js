@@ -20,4 +20,9 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    // These modules deliberately export small helpers next to components.
+    files: ['src/components/ui.tsx', 'src/features/tournaments/{TournamentCard,context}.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ])
