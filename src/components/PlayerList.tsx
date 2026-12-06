@@ -89,13 +89,13 @@ export default function PlayerList({ players, onUpdate, teams, setShowRegenerate
                     />
                   </div>
                   <div className="flex gap-2">
-                    <button
+                    <button type="button"
                       onClick={() => saveEdit(i)}
                       className="p-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg transition"
                     >
                       <Check size={16} />
                     </button>
-                    <button
+                    <button type="button"
                       onClick={cancelEdit}
                       className="p-2 bg-gray-300 dark:bg-gray-600 text-gray-800 dark:text-white rounded-lg transition"
                     >
@@ -114,13 +114,13 @@ export default function PlayerList({ players, onUpdate, teams, setShowRegenerate
                     </p>
                   </div>
                   <div className="flex gap-2 shrink-0">
-                    <button
+                    <button type="button"
                       onClick={() => startEditing(i)}
                       className="p-2 bg-indigo-500 hover:bg-indigo-600 text-white rounded-lg transition"
                     >
                       <Pencil size={16} />
                     </button>
-                    <button
+                    <button type="button"
                       onClick={() => deletePlayer(i)}
                       className="p-2 bg-rose-500 hover:bg-rose-600 text-white rounded-lg transition"
                     >

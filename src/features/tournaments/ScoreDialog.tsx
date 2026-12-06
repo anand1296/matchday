@@ -100,7 +100,7 @@ function SimpleScoreInput({
   return (
     <div role="radiogroup" aria-label="Result" className="flex flex-wrap gap-2">
       {options.map((o) => (
-        <button
+        <button type="button"
           key={o.v}
           role="radio"
           aria-checked={value.outcome === o.v}
@@ -334,7 +334,7 @@ function ScoreForm({ match, onClose }: { match: Match; onClose: () => void }) {
               <p className="text-sm font-medium text-amber-900 mb-2">Level! Knockout matches need a winner: {sport.knockoutTiebreak}.</p>
               <div role="radiogroup" aria-label="Tiebreak winner" className="flex gap-2 flex-wrap">
                 {(["a", "b"] as const).map((s) => (
-                  <button
+                  <button type="button"
                     key={s}
                     role="radio"
                     aria-checked={result.tiebreakWinner === s}

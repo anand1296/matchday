@@ -63,7 +63,7 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
   };
   const requireSuperadmin = (db: Db): User => {
     const user = requireUser(db);
-    if (user.role !== "superadmin") throw new ApiError("Only the site admin can do that.", "forbidden", 403);
+    if (user.role !== "superadmin") throw new ApiError("Only the super admin can do that.", "forbidden", 403);
     return user;
   };
   const person = (u: User): PersonSummary => ({ id: u.id, name: u.name, username: u.username, role: u.role, createdAt: u.createdAt });
@@ -176,18 +176,18 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
     async listPeople() {
       const db = read();
       const user = requireUser(db);
-      if (user.role !== "superadmin") throw new ApiError("Only the site admin can do that.", "forbidden", 403);
+      if (user.role !== "superadmin") throw new ApiError("Only the super admin can do that.", "forbidden", 403);
       return db.users.map(person);
     },
 
     async setRole(userId, role) {
       const db = read();
       const user = requireUser(db);
-      if (user.role !== "superadmin") throw new ApiError("Only the site admin can do that.", "forbidden", 403);
+      if (user.role !== "superadmin") throw new ApiError("Only the super admin can do that.", "forbidden", 403);
       if (role !== "user" && role !== "admin") throw new ApiError("Unknown role.", "invalid", 400);
       const target = db.users.find((u) => u.id === userId);
       if (!target) throw new ApiError("No such person.", "not_found", 404);
-      if (target.role === "superadmin") throw new ApiError("The site admin's role can't be changed.", "invalid", 400);
+      if (target.role === "superadmin") throw new ApiError("The super admin's role can't be changed.", "invalid", 400);
       const updated = { ...target, role };
       db.users = db.users.map((u) => (u.id === userId ? updated : u));
       write(db);
@@ -237,10 +237,10 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
     async deletePerson(userId) {
       const db = read();
       const me = requireSuperadmin(db);
-      if (userId === me.id) throw new ApiError("The site admin's own account can't be deleted here.", "invalid", 400);
+      if (userId === me.id) throw new ApiError("The super admin's own account can't be deleted here.", "invalid", 400);
       const target = db.users.find((u) => u.id === userId);
       if (!target) throw new ApiError("No such person.", "not_found", 404);
-      if (target.role === "superadmin") throw new ApiError("The site admin's account can't be deleted.", "invalid", 400);
+      if (target.role === "superadmin") throw new ApiError("The super admin's account can't be deleted.", "invalid", 400);
       db.users = db.users.filter((u) => u.id !== userId);
       if (db.passwords) delete db.passwords[userId];
       db.tournaments = db.tournaments

@@ -42,7 +42,7 @@ function RatingPanel({ sport, entry, onChange }: { sport: SportDef; entry: Sport
           <legend className="text-sm font-medium text-slate-700 mb-1">Your specialization</legend>
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`${sport.name} specialization`}>
             {sport.specializations.map((sp) => (
-              <button
+              <button type="button"
                 key={sp.id}
                 role="radio"
                 aria-checked={entry.specialization === sp.id}

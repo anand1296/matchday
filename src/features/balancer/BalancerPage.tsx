@@ -134,14 +134,14 @@ export default function BalancerPage() {
 
             {/* Buttons */}
             <div className="flex flex-col sm:flex-row justify-between gap-3 mb-8">
-              <button
+              <button type="button"
                 onClick={handleGenerate}
                 disabled={!canGenerate}
                 className="px-5 py-3 rounded-xl w-full sm:w-auto transition-transform shadow-sm text-white"
               >
                 🎲 Generate Teams
               </button>
-              <button
+              <button type="button"
                 onClick={handleClear}
                 disabled={players.length === 0 && teams.length === 0}
                 className="bg-white! text-gray-800/80! border-gray-800/80! px-5 py-3 rounded-xl w-full sm:w-auto transition-transform active:scale-95 shadow-sm"

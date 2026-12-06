@@ -78,7 +78,18 @@ export function SignUpPage() {
       <p className="text-gray-600 mb-5">A few details and you're in. No spam, no tracking.</p>
       <Stepper steps={["About you", "Your games"]} current={step} />
 
-      <form onSubmit={handleSubmit(create)} noValidate>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          // Pressing Enter on the first step goes to the next step; only the last step creates the account.
+          if (step === 0) {
+            event.preventDefault();
+            void form.trigger(["name", "username", "password", "dob", "email", "phone"]).then((ok) => ok && setStep(1));
+            return;
+          }
+          void handleSubmit(create)(event);
+        }}
+      >
         <Card className={step === 0 ? "" : "hidden"}>
           <Field label="Name" htmlFor="name" error={errors.name?.message}>
             <input id="name" autoComplete="name" {...register("name", { required: "Tell us what to call you", maxLength: { value: 60, message: "Up to 60 characters" } })} />
@@ -212,7 +223,7 @@ export function SignInPage() {
           </Button>
         </form>
       </Card>
-      <p className="text-sm text-gray-500 text-center mt-4">Forgot your password? Ask the site admin to reset it for you.</p>
+      <p className="text-sm text-gray-500 text-center mt-4">Forgot your password? Ask the super admin to reset it for you.</p>
       <p className="text-sm text-gray-600 text-center mt-2">
         New here? <a href={href("/signup")}>Create an account</a>
       </p>

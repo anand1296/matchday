@@ -137,9 +137,13 @@ docs/                      SPEC, ARCHITECTURE, DECISIONS
 
 Required to register: **name, username, password, date of birth.** Optional: email, phone. Used only to sign you in and to let organisers see who is playing. No analytics, no tracking, no ads, no third-party scripts. You can delete your account at any time from your profile.
 
+## Phones and dark mode
+
+Layouts are responsive (checked at 360-390px wide with no sideways scrolling). Dark mode follows the device by default; the **Auto / Light / Dark** button in the header overrides it and is remembered in the browser.
+
 ## Roles
 
-Only the site admin (`SUPERADMIN_USERNAME`) and admins can create tournaments; everyone else can join and view. The site admin manages people from the **People** page: add a person, reset anyone's password (including their own), rename a username, grant or revoke admin, or delete an account. A "Site admin" or "Admin" badge next to your name in the header shows your role. If the server can't be reached, the app now says so and offers a retry instead of quietly switching to browser-only demo mode.
+Only the super admin (`SUPERADMIN_USERNAME`) and admins can create tournaments; everyone else can join and view. The super admin manages people from the **People** page: add a person, reset anyone's password (including their own), rename a username, grant or revoke admin, or delete an account. A "Super admin" or "Admin" badge next to your name in the header shows your role. If the server can't be reached, the app now says so and offers a retry instead of quietly switching to browser-only demo mode.
 
 ## License
 

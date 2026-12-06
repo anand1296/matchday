@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
+import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
@@ -76,7 +77,7 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
   return (
     <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-gray-200 mb-5 -mx-1 px-1">
       {tabs.map((t) => (
-        <button
+        <button type="button"
           key={t.id}
           role="tab"
           aria-selected={t.id === value}
@@ -108,7 +109,7 @@ export function Segmented<T extends string | number>({
   return (
     <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap gap-1 rounded-xl bg-gray-100 p-1">
       {options.map((o) => (
-        <button
+        <button type="button"
           key={String(o.value)}
           role="radio"
           aria-checked={o.value === value}
@@ -141,7 +142,7 @@ export function Choice({
   badge?: ReactNode;
 }) {
   return (
-    <button
+    <button type="button"
       role="radio"
       aria-checked={!!selected}
       disabled={disabled}
@@ -207,7 +208,7 @@ export function Modal({
           >
             <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-gray-100">
               <h3 className="text-lg font-semibold text-slate-800">{title}</h3>
-              <button aria-label="Close" onClick={onClose} className="rounded-lg px-2 py-1 text-gray-500 hover:bg-gray-100">
+              <button type="button" aria-label="Close" onClick={onClose} className="rounded-lg px-2 py-1 text-gray-500 hover:bg-gray-100">
                 ✕
               </button>
             </div>
@@ -277,7 +278,7 @@ export function Toasts({ items, onDismiss }: { items: { id: number; kind: string
             )}
           >
             <span className="flex-1">{t.text}</span>
-            <button aria-label="Dismiss" onClick={() => onDismiss(t.id)} className="opacity-70 hover:opacity-100">
+            <button type="button" aria-label="Dismiss" onClick={() => onDismiss(t.id)} className="opacity-70 hover:opacity-100">
               ✕
             </button>
           </motion.div>
@@ -292,15 +293,16 @@ export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>,
   const [shown, setShown] = useState(false);
   return (
     <div className="relative">
-      <input {...props} type={shown ? "text" : "password"} className={cx("pr-16", props.className)} />
+      <input {...props} type={shown ? "text" : "password"} className={cx("pr-12", props.className)} />
       <button
         type="button"
         onClick={() => setShown((s) => !s)}
         aria-label={shown ? "Hide password" : "Show password"}
         aria-pressed={shown}
-        className="absolute inset-y-0 right-1 my-1 px-3 rounded-lg text-xs font-medium text-indigo-600 hover:bg-indigo-50"
+        title={shown ? "Hide password" : "Show password"}
+        className="absolute inset-y-0 right-1 my-1 px-2.5 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-100 grid place-items-center"
       >
-        {shown ? "Hide" : "Show"}
+        {shown ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
       </button>
     </div>
   );

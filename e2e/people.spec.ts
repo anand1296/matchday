@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { signIn, signOut, signUp } from "./helpers.ts";
 
-test("the site admin adds, renames, resets and deletes people", async ({ page }) => {
+test("the super admin adds, renames, resets and deletes people", async ({ page }) => {
   test.setTimeout(90_000);
   await signUp(page, "Site Boss", "boss_people");
   await page.goto("/#/people");
@@ -23,7 +23,7 @@ test("the site admin adds, renames, resets and deletes people", async ({ page })
   await page.getByRole("button", { name: "Change username", exact: true }).click();
   await expect(page.getByTestId("people").getByText("@zed_renamed")).toBeVisible();
 
-  // The site admin's own row can't be deleted, but can be reset.
+  // The super admin's own row can't be deleted, but can be reset.
   await expect(page.getByRole("button", { name: "Delete Site Boss" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Reset password for Site Boss" })).toBeVisible();
   await signOut(page);

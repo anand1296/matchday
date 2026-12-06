@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { ErrorBoundary } from "../components/ErrorBoundary.tsx";
+import ThemeToggle from "../components/ThemeToggle.tsx";
 import { Button, Card, Spinner, Toasts, cx } from "../components/ui.tsx";
 import { PeoplePage } from "../features/admin/PeoplePage.tsx";
 import BalancerPage from "../features/balancer/BalancerPage.tsx";
@@ -45,6 +46,7 @@ function Header() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <ThemeToggle />
           {user ? (
             <>
               <a href={href("/profile")} className="flex items-center gap-2 rounded-full pl-1 pr-3 py-1 hover:bg-gray-100 text-slate-700">
@@ -52,11 +54,11 @@ function Header() {
                 <span className="text-sm hidden sm:inline">@{user.username}</span>
                 {user.role !== "user" && (
                   <span data-testid="role-badge" className="rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold px-2 py-0.5">
-                    {user.role === "superadmin" ? "Site admin" : "Admin"}
+                    {user.role === "superadmin" ? "Super admin" : "Admin"}
                   </span>
                 )}
               </a>
-              <button
+              <button type="button"
                 onClick={() => void session.signOut().then(() => (window.location.hash = "/"))}
                 className="text-sm text-gray-500 hover:text-gray-800 px-2 py-1 rounded-lg hover:bg-gray-100"
               >

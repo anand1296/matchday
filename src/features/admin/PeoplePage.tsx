@@ -8,7 +8,7 @@ import { href } from "../../state/route.ts";
 import { getApi, session, useUser } from "../../state/session.ts";
 import { toast, toastError } from "../../state/toast.ts";
 
-const ROLE_LABEL: Record<Role, string> = { superadmin: "Site admin", admin: "Admin", user: "Player" };
+const ROLE_LABEL: Record<Role, string> = { superadmin: "Super admin", admin: "Admin", user: "Player" };
 
 type Action = { kind: "password" | "username" | "delete"; person: PersonSummary };
 
@@ -141,7 +141,7 @@ export function PeoplePage() {
 
   if (user?.role !== "superadmin") {
     return (
-      <EmptyState emoji="🔒" title="Only the site admin can see this">
+      <EmptyState emoji="🔒" title="Only the super admin can see this">
         <a href={href("/")}>Back to Matchday</a>
       </EmptyState>
     );

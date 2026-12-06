@@ -61,7 +61,7 @@ export function CreateTournamentPage() {
       <Card className="max-w-md mx-auto text-center">
         <div className="text-4xl mb-2">👀</div>
         <h1 className="text-xl font-bold mb-1">Only admins create tournaments</h1>
-        <p className="text-sm text-gray-600 mb-4">You can join any tournament that's open and follow its draw, fixtures and standings. Ask the site admin if you'd like to run one.</p>
+        <p className="text-sm text-gray-600 mb-4">You can join any tournament that's open and follow its draw, fixtures and standings. Ask the super admin if you'd like to run one.</p>
         <a href={href("/tournaments")}>Browse tournaments</a>
       </Card>
     );
@@ -277,7 +277,7 @@ function WhoPlays({
                   {rubbers.map((r, i) => (
                     <span key={i} className={cx("inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm", r === "singles" ? "bg-emerald-100 text-emerald-800" : "bg-indigo-100 text-indigo-800")}>
                       {i + 1}. {r === "singles" ? "Singles" : "Doubles"}
-                      <button aria-label={`Remove rubber ${i + 1}`} disabled={rubbers.length <= 1} onClick={() => setRubbers(rubbers.filter((_, j) => j !== i))} className="ml-1 opacity-60 hover:opacity-100">
+                      <button type="button" aria-label={`Remove rubber ${i + 1}`} disabled={rubbers.length <= 1} onClick={() => setRubbers(rubbers.filter((_, j) => j !== i))} className="ml-1 opacity-60 hover:opacity-100">
                         ✕
                       </button>
                     </span>

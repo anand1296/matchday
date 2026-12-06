@@ -72,7 +72,7 @@ export function ProfilePage() {
       <div>
         <h1 className="text-3xl font-extrabold text-slate-800">{user.name}</h1>
         <p className="text-gray-600">
-          @{user.username}{user.role !== "user" && ` · ${user.role === "superadmin" ? "site admin" : "admin"}`} · born {formatDate(user.dob)} · joined {formatDate(user.createdAt)}
+          @{user.username}{user.role !== "user" && ` · ${user.role === "superadmin" ? "super admin" : "admin"}`} · born {formatDate(user.dob)} · joined {formatDate(user.createdAt)}
         </p>
       </div>
 
