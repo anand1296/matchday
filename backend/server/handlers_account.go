@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"regexp"
@@ -76,7 +77,7 @@ func (s *Server) signUp(w http.ResponseWriter, r *http.Request) error {
 	}
 	user := &store.User{PasswordHash: hash,
 		ID: auth.ID("u", 10), Name: id.Name, Username: id.Username, DOB: id.DOB, Email: id.Email, Phone: id.Phone,
-		CreatedAt: s.now().UTC(), Sports: raw, Role: s.roleFor(id.Username),
+		CreatedAt: s.now().UTC(), Sports: raw, Role: s.newAccountRole(r.Context(), id.Username),
 	}
 	if err := store.CreateUser(r.Context(), s.store.DB(), user); err != nil {
 		if err == store.ErrConflict {
@@ -145,7 +146,7 @@ func (s *Server) logIn(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 	}
-	if s.isSuperadmin(user.Username) && user.Role != store.RoleSuperadmin {
+	if user.Role != store.RoleSuperadmin && s.claimsSuperadmin(r.Context(), user.Username) {
 		if err := store.SetRole(r.Context(), s.store.DB(), user.ID, store.RoleSuperadmin); err != nil {
 			return err
 		}
@@ -458,5 +459,161 @@ func (s *Server) setRole(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	writeJSON(w, http.StatusOK, person)
+	return nil
+}
+
+// claimsSuperadmin is true when username is the configured one and no superadmin exists yet, so a
+// username freed by renaming the superadmin can never be used to take the role over.
+func (s *Server) claimsSuperadmin(ctx context.Context, username string) bool {
+	if !s.isSuperadmin(username) {
+		return false
+	}
+	exists, err := store.HasSuperadmin(ctx, s.store.DB())
+	return err == nil && !exists
+}
+
+func (s *Server) newAccountRole(ctx context.Context, username string) string {
+	if s.claimsSuperadmin(ctx, username) {
+		return store.RoleSuperadmin
+	}
+	return store.RoleUser
+}
+
+// ------------------------------------------------- people: site admin tools
+
+func (s *Server) createPerson(w http.ResponseWriter, r *http.Request) error {
+	if _, err := requireSuperadmin(r); err != nil {
+		return err
+	}
+	var in signUpInput
+	if err := decode(w, r, smallBody, &in); err != nil {
+		return err
+	}
+	id, aerr := validateIdentity(in.identityInput, s.now())
+	if aerr != nil {
+		return aerr
+	}
+	if msg := passwordProblem(in.Password, id.Username); msg != "" {
+		return invalid(msg)
+	}
+	hash, err := auth.HashPassword(in.Password)
+	if err != nil {
+		return err
+	}
+	user := &store.User{
+		ID: auth.ID("u", 10), Name: id.Name, Username: id.Username, DOB: id.DOB, Email: id.Email, Phone: id.Phone,
+		CreatedAt: s.now().UTC(), Sports: json.RawMessage(`[]`), Role: store.RoleUser, PasswordHash: hash,
+	}
+	if err := store.CreateUser(r.Context(), s.store.DB(), user); err != nil {
+		if err == store.ErrConflict {
+			return newErr(http.StatusConflict, "conflict", "That username is taken. Try another.")
+		}
+		return err
+	}
+	person, err := store.PersonByID(r.Context(), s.store.DB(), user.ID)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusCreated, person)
+	return nil
+}
+
+func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) error {
+	me, err := requireSuperadmin(r)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Password string `json:"password"`
+	}
+	if err := decode(w, r, smallBody, &in); err != nil {
+		return err
+	}
+	target, err := store.PersonByID(r.Context(), s.store.DB(), r.PathValue("userId"))
+	if err != nil {
+		return newErr(http.StatusNotFound, "not_found", "No such person.")
+	}
+	if msg := passwordProblem(in.Password, target.Username); msg != "" {
+		return invalid(msg)
+	}
+	hash, err := auth.HashPassword(in.Password)
+	if err != nil {
+		return err
+	}
+	err = s.store.InTx(r.Context(), func(tx store.DBTX) error {
+		if err := store.SetPasswordHash(r.Context(), tx, target.ID, hash); err != nil {
+			return err
+		}
+		if target.ID == me.ID {
+			return nil // keep the admin's own session
+		}
+		return store.DeleteUserSessions(r.Context(), tx, target.ID)
+	})
+	if err != nil {
+		return err
+	}
+	writeNoContent(w)
+	return nil
+}
+
+func (s *Server) renamePerson(w http.ResponseWriter, r *http.Request) error {
+	me, err := requireSuperadmin(r)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Username string `json:"username"`
+	}
+	if err := decode(w, r, smallBody, &in); err != nil {
+		return err
+	}
+	username := normaliseUsername(in.Username)
+	if !usernameRE.MatchString(username) {
+		return invalid("Usernames are 3-24 letters, numbers, dots, dashes or underscores.")
+	}
+	target, err := store.PersonByID(r.Context(), s.store.DB(), r.PathValue("userId"))
+	if err != nil {
+		return newErr(http.StatusNotFound, "not_found", "No such person.")
+	}
+	err = s.store.InTx(r.Context(), func(tx store.DBTX) error {
+		if err := store.RenameUser(r.Context(), tx, target.ID, username); err != nil {
+			return err
+		}
+		if target.ID == me.ID {
+			return nil
+		}
+		return store.DeleteUserSessions(r.Context(), tx, target.ID)
+	})
+	if err == store.ErrConflict {
+		return newErr(http.StatusConflict, "conflict", "That username is taken. Try another.")
+	}
+	if err != nil {
+		return err
+	}
+	target.Username = username
+	writeJSON(w, http.StatusOK, target)
+	return nil
+}
+
+func (s *Server) deletePerson(w http.ResponseWriter, r *http.Request) error {
+	me, err := requireSuperadmin(r)
+	if err != nil {
+		return err
+	}
+	id := r.PathValue("userId")
+	if id == me.ID {
+		return invalid("The site admin's own account can't be deleted here.")
+	}
+	target, err := store.PersonByID(r.Context(), s.store.DB(), id)
+	if err != nil {
+		return newErr(http.StatusNotFound, "not_found", "No such person.")
+	}
+	if target.Role == store.RoleSuperadmin {
+		return invalid("The site admin's account can't be deleted.")
+	}
+	if err := s.store.InTx(r.Context(), func(tx store.DBTX) error { return store.DeleteUser(r.Context(), tx, id) }); err != nil {
+		return err
+	}
+	writeNoContent(w)
 	return nil
 }

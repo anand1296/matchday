@@ -74,6 +74,10 @@ func TestProtectedRoutesRequireSignIn(t *testing.T) {
 		{"GET", "/api/people"},
 		{"PUT", "/api/people/u-1/role"},
 		{"PUT", "/api/me/password"},
+		{"POST", "/api/people"},
+		{"PUT", "/api/people/u-1/password"},
+		{"PUT", "/api/people/u-1/username"},
+		{"DELETE", "/api/people/u-1"},
 	} {
 		rec := do(h, c.method, c.path, `{}`, map[string]string{csrfHeader: "1"})
 		if rec.Code != http.StatusUnauthorized {

@@ -145,6 +145,42 @@ func TestTournamentLifecycle(t *testing.T) {
 	if code := p1.call("GET", "/people", nil, nil); code != http.StatusForbidden {
 		t.Errorf("player listing people = %d, want 403", code)
 	}
+	// The site admin can add, rename, reset and delete people; nobody else can.
+	if code := p1.call("POST", "/people", map[string]any{"name": "Z", "username": "zed" + suffix, "dob": "1990-01-01", "password": testPassword}, nil); code != http.StatusForbidden {
+		t.Errorf("player adding a person = %d, want 403", code)
+	}
+	var added struct{ ID, Username string }
+	if code := admin.call("POST", "/people", map[string]any{"name": "Zed", "username": "zed" + suffix, "dob": "1990-01-01", "password": testPassword}, &added); code != http.StatusCreated {
+		t.Fatalf("superadmin adding a person = %d", code)
+	}
+	zed := newClient(t, ts.URL)
+	if code := zed.call("POST", "/auth/login", map[string]any{"username": "zed" + suffix, "password": testPassword}, nil); code != http.StatusOK {
+		t.Errorf("added person can't sign in = %d", code)
+	}
+	if code := admin.call("PUT", "/people/"+added.ID+"/password", map[string]any{"password": "reset by the boss"}, nil); code != http.StatusNoContent {
+		t.Errorf("reset password = %d", code)
+	}
+	var boot struct {
+		User *struct{ ID string } `json:"user"`
+	}
+	if code := zed.call("GET", "/bootstrap", nil, &boot); code != http.StatusOK || boot.User != nil {
+		t.Errorf("session after reset still signed in (code %d)", code)
+	}
+	if code := newClient(t, ts.URL).call("POST", "/auth/login", map[string]any{"username": "zed" + suffix, "password": "reset by the boss"}, nil); code != http.StatusOK {
+		t.Errorf("sign in after reset = %d", code)
+	}
+	if code := admin.call("PUT", "/people/"+added.ID+"/username", map[string]any{"username": "plra" + suffix}, nil); code != http.StatusConflict {
+		t.Errorf("rename to a taken name = %d, want 409", code)
+	}
+	if code := admin.call("PUT", "/people/"+added.ID+"/username", map[string]any{"username": "zedd" + suffix}, nil); code != http.StatusOK {
+		t.Errorf("rename = %d", code)
+	}
+	if code := admin.call("DELETE", "/people/"+added.ID, nil, nil); code != http.StatusNoContent {
+		t.Errorf("delete person = %d", code)
+	}
+	if code := newClient(t, ts.URL).call("POST", "/auth/login", map[string]any{"username": "zedd" + suffix, "password": "reset by the boss"}, nil); code != http.StatusUnauthorized {
+		t.Errorf("sign in after delete = %d, want 401", code)
+	}
 	var people []struct{ ID, Username, Role string }
 	if code := admin.call("GET", "/people", nil, &people); code != http.StatusOK || len(people) == 0 {
 		t.Fatalf("superadmin listing people = %d", code)

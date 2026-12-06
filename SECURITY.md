@@ -10,7 +10,7 @@ Name, username, password (stored only as a salted hash), date of birth (required
 
 ## Known trade-off
 
-Sign-in uses a username and a password (salted PBKDF2-HMAC-SHA256, 600,000 iterations, constant-time comparison). Sign-in and password changes are rate-limited, and unknown usernames cost the same time as real ones. Accounts created before passwords existed set one the first time they sign in, using their date of birth once; see [docs/DECISIONS.md](docs/DECISIONS.md#adr-3-username--date-of-birth-sign-in). There is no password reset by email yet: a forgotten password needs the site admin to clear it in the database.
+Sign-in uses a username and a password (salted PBKDF2-HMAC-SHA256, 600,000 iterations, constant-time comparison). Sign-in and password changes are rate-limited, and unknown usernames cost the same time as real ones. Accounts created before passwords existed set one the first time they sign in, using their date of birth once; see [docs/DECISIONS.md](docs/DECISIONS.md#adr-3-username--date-of-birth-sign-in). There is no password reset by email: a forgotten password is reset by the site admin from the People page (which also signs that person out everywhere).
 
 ## What's in place
 

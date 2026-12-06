@@ -11,15 +11,25 @@ interface Session {
   mode: "local" | "server" | null;
   user: User | null;
   customSports: SportDef[];
+  /** Set when the server could not be reached at start-up. */
+  bootError: string | null;
 }
 
-const store = createStore<Session>({ ready: false, api: null, mode: null, user: null, customSports: [] });
+const store = createStore<Session>({ ready: false, api: null, mode: null, user: null, customSports: [], bootError: null });
 
 export async function bootSession(): Promise<void> {
-  const api = await connect();
-  const { user, customSports } = await api.bootstrap();
-  store.set({ ready: true, api, mode: api.mode, user, customSports });
+  store.set((s) => ({ ...s, bootError: null }));
+  try {
+    const api = await connect();
+    const { user, customSports } = await api.bootstrap();
+    store.set({ ready: true, api, mode: api.mode, user, customSports, bootError: null });
+  } catch (error) {
+    console.error("Matchday failed to start", error);
+    store.set((s) => ({ ...s, bootError: error instanceof Error ? error.message : "Couldn't start Matchday." }));
+  }
 }
+
+export const useBootError = () => useStore(store, (s) => s.bootError);
 
 export function getApi(): Api {
   const api = store.get().api;
@@ -44,6 +54,11 @@ export function useSport(id: string | undefined): SportDef | undefined {
 }
 
 export const session = {
+  /** Reloads the signed-in user (after the site admin renames their own account, say). */
+  async refresh() {
+    const { user } = await getApi().bootstrap();
+    store.set((s) => ({ ...s, user }));
+  },
   async signUp(input: SignUpInput) {
     const user = await getApi().signUp(input);
     store.set((s) => ({ ...s, user }));
