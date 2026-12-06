@@ -1,17 +1,17 @@
 import { expect, test } from "@playwright/test";
 import { signIn, signOut, signUp } from "./helpers.ts";
 
-/** Only the site admin and admins create tournaments; everyone else views and joins. */
-test("roles: players can't create tournaments until the site admin makes them an admin", async ({ page }) => {
+/** Only the super admin and admins create tournaments; everyone else views and joins. */
+test("roles: players can't create tournaments until the super admin makes them an admin", async ({ page }) => {
   test.setTimeout(90_000);
   const create = page.getByRole("button", { name: /Create a .*tournament/ });
 
-  // The first account in demo mode is the site admin.
+  // The first account in demo mode is the super admin.
   await signUp(page, "Site Boss", "boss_roles");
   await page.goto("/#/tournaments");
   await expect(create).toBeVisible();
   await expect(page.getByRole("link", { name: "People" })).toBeVisible();
-  await expect(page.getByTestId("role-badge")).toHaveText("Site admin");
+  await expect(page.getByTestId("role-badge")).toHaveText("Super admin");
   await signOut(page);
 
   // A regular player sees tournaments but has no way to create one.
@@ -26,10 +26,10 @@ test("roles: players can't create tournaments until the site admin makes them an
   await page.goto("/#/t/new");
   await expect(page.getByRole("heading", { name: "Only admins create tournaments" })).toBeVisible();
   await page.goto("/#/people");
-  await expect(page.getByText("Only the site admin can see this")).toBeVisible();
+  await expect(page.getByText("Only the super admin can see this")).toBeVisible();
   await signOut(page);
 
-  // The site admin promotes Pat.
+  // The super admin promotes Pat.
   await signIn(page, "boss_roles");
   await page.goto("/#/people");
   await expect(page.getByTestId("people").locator("li")).toHaveCount(2);

@@ -54,7 +54,7 @@ export function useSport(id: string | undefined): SportDef | undefined {
 }
 
 export const session = {
-  /** Reloads the signed-in user (after the site admin renames their own account, say). */
+  /** Reloads the signed-in user (after the super admin renames their own account, say). */
   async refresh() {
     const { user } = await getApi().bootstrap();
     store.set((s) => ({ ...s, user }));

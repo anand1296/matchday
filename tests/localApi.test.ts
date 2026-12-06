@@ -283,7 +283,7 @@ describe("passwords", () => {
   });
 });
 
-describe("site admin tools", () => {
+describe("super admin tools", () => {
   const setup = async () => {
     const w = world();
     const boss = w.make();
@@ -326,7 +326,7 @@ describe("site admin tools", () => {
     await rejects(w.make().signIn("patty", PW), "invalid_login");
   });
 
-  it("deletes players but never the site admin; others can do none of this", async () => {
+  it("deletes players but never the super admin; others can do none of this", async () => {
     const { boss, pat, patUser } = await setup();
     await pat.signIn("patty", PW);
     await rejects(pat.resetPassword(patUser.id, "hijack attempt"), "forbidden");

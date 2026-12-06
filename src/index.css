@@ -73,6 +73,158 @@ body,
   background: linear-gradient(135deg, #ecfdf5 0%, #eef2ff 60%, #fff7ed 100%);
 }
 
+/* ---------------------------------------------------------------- dark mode
+   Follows the device by default; the header button can force light or dark (class "dark" on <html>).
+   Rather than restyle every component, the light/dark ends of the palette swap here. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  .dark {
+    color-scheme: dark;
+    --color-gray-50: #0b1220;
+    --color-gray-100: #162033;
+    --color-gray-200: #263349;
+    --color-gray-300: #3b4a63;
+    --color-gray-400: #8493ab;
+    --color-gray-500: #9aa7bd;
+    --color-gray-600: #b7c1d3;
+    --color-gray-700: #d3dae6;
+    --color-gray-800: #e6ebf3;
+    --color-gray-900: #f3f6fa;
+    --color-slate-50: #0b1220;
+    --color-slate-100: #162033;
+    --color-slate-200: #263349;
+    --color-slate-300: #3b4a63;
+    --color-slate-400: #8493ab;
+    --color-slate-500: #9aa7bd;
+    --color-slate-600: #b7c1d3;
+    --color-slate-700: #d3dae6;
+    --color-slate-800: #e6ebf3;
+    --color-slate-900: #f3f6fa;
+    --color-emerald-50: #022c22;
+    --color-emerald-100: #064e3b;
+    --color-emerald-200: #065f46;
+    --color-emerald-300: #047857;
+    --color-indigo-50: #1e1b4b;
+    --color-indigo-100: #312e81;
+    --color-indigo-200: #3730a3;
+    --color-indigo-300: #4338ca;
+    --color-amber-50: #451a03;
+    --color-amber-100: #78350f;
+    --color-amber-200: #92400e;
+    --color-amber-300: #b45309;
+    --color-red-50: #450a0a;
+    --color-red-100: #7f1d1d;
+    --color-red-200: #991b1b;
+    --color-red-300: #b91c1c;
+    --color-rose-50: #4c0519;
+    --color-rose-100: #881337;
+    --color-rose-200: #9f1239;
+    --color-rose-300: #be123c;
+    --color-green-50: #052e16;
+    --color-green-100: #14532d;
+    --color-green-200: #166534;
+    --color-green-300: #15803d;
+    --color-yellow-50: #422006;
+    --color-yellow-100: #713f12;
+    --color-yellow-200: #854d0e;
+    --color-yellow-300: #a16207;
+  }
+
+  .dark a {
+    color: #a5b4fc;
+  }
+  .dark a:hover {
+    color: #c7d2fe;
+  }
+
+  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  .dark select,
+  .dark textarea {
+    background-color: #0f1a2e;
+    color: #e6ebf3;
+    border-color: #3b4a63;
+  }
+  .dark ::placeholder {
+    color: #6b7a93;
+  }
+}
+
+@layer utilities {
+  .dark .bg-white {
+    background-color: #162033;
+  }
+  .dark .bg-white\/80 {
+    background-color: rgb(22 32 51 / 0.8);
+  }
+  .dark .bg-white\/90 {
+    background-color: rgb(22 32 51 / 0.9);
+  }
+  .dark .to-white {
+    --tw-gradient-to: #162033;
+  }
+  .dark .bg-white\! {
+    background-color: #162033 !important;
+  }
+  .dark .text-gray-700\!,
+  .dark .text-gray-800\/80\! {
+    color: #e6ebf3 !important;
+  }
+  .dark .border-gray-800\!,
+  .dark .border-gray-800\/80\! {
+    border-color: #3b4a63 !important;
+  }
+  .dark .hover\:bg-gray-50\!:hover {
+    background-color: #263349 !important;
+  }
+  .dark .text-emerald-600,
+  .dark .text-emerald-700,
+  .dark .text-emerald-800,
+  .dark .text-emerald-900 {
+    color: #6ee7b7;
+  }
+  .dark .text-indigo-600,
+  .dark .text-indigo-700,
+  .dark .text-indigo-800,
+  .dark .text-indigo-900 {
+    color: #a5b4fc;
+  }
+  .dark .text-amber-600,
+  .dark .text-amber-700,
+  .dark .text-amber-800,
+  .dark .text-amber-900 {
+    color: #fcd34d;
+  }
+  .dark .text-red-600,
+  .dark .text-red-700,
+  .dark .text-red-800,
+  .dark .text-red-900 {
+    color: #fca5a5;
+  }
+  .dark .text-rose-600,
+  .dark .text-rose-700,
+  .dark .text-rose-800,
+  .dark .text-rose-900 {
+    color: #fda4af;
+  }
+  .dark .text-green-600,
+  .dark .text-green-700,
+  .dark .text-green-800,
+  .dark .text-green-900 {
+    color: #86efac;
+  }
+  .dark .text-yellow-600,
+  .dark .text-yellow-700,
+  .dark .text-yellow-800,
+  .dark .text-yellow-900 {
+    color: #fde047;
+  }
+}
+
+.dark .page-bg {
+  background: linear-gradient(135deg, #07101c 0%, #0c1224 60%, #14101c 100%);
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }

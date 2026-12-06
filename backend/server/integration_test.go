@@ -145,7 +145,7 @@ func TestTournamentLifecycle(t *testing.T) {
 	if code := p1.call("GET", "/people", nil, nil); code != http.StatusForbidden {
 		t.Errorf("player listing people = %d, want 403", code)
 	}
-	// The site admin can add, rename, reset and delete people; nobody else can.
+	// The super admin can add, rename, reset and delete people; nobody else can.
 	if code := p1.call("POST", "/people", map[string]any{"name": "Z", "username": "zed" + suffix, "dob": "1990-01-01", "password": testPassword}, nil); code != http.StatusForbidden {
 		t.Errorf("player adding a person = %d, want 403", code)
 	}

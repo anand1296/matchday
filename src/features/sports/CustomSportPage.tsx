@@ -107,7 +107,7 @@ export function CustomSportPage() {
         <Field label="Icon">
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Icon">
             {EMOJI.map((e) => (
-              <button key={e} role="radio" aria-checked={emoji === e} onClick={() => setEmoji(e)} className={`text-2xl rounded-xl p-2 border ${emoji === e ? "border-emerald-500 bg-emerald-50" : "border-gray-200 bg-white"}`}>
+              <button type="button" key={e} role="radio" aria-checked={emoji === e} onClick={() => setEmoji(e)} className={`text-2xl rounded-xl p-2 border ${emoji === e ? "border-emerald-500 bg-emerald-50" : "border-gray-200 bg-white"}`}>
                 {e}
               </button>
             ))}

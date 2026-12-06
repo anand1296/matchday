@@ -21,6 +21,19 @@ export default defineConfig([
     },
   },
   {
+    // A <button> without a type submits the form around it. Say what you mean.
+    files: ['src/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXOpeningElement[name.name='button']:not(:has(JSXAttribute[name.name='type']))",
+          message: 'Give every <button> an explicit type ("button" or "submit"): the default is "submit", which sends the surrounding form.',
+        },
+      ],
+    },
+  },
+  {
     // These modules deliberately export small helpers next to components.
     files: ['src/components/ui.tsx', 'src/features/tournaments/{TournamentCard,context}.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },

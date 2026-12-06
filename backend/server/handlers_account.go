@@ -409,7 +409,7 @@ func requireSuperadmin(r *http.Request) (*store.User, error) {
 		return nil, err
 	}
 	if user.Role != store.RoleSuperadmin {
-		return nil, newErr(http.StatusForbidden, "forbidden", "Only the site admin can do that.")
+		return nil, newErr(http.StatusForbidden, "forbidden", "Only the super admin can do that.")
 	}
 	return user, nil
 }
@@ -446,7 +446,7 @@ func (s *Server) setRole(w http.ResponseWriter, r *http.Request) error {
 			return newErr(http.StatusNotFound, "not_found", "No such person.")
 		}
 		if target.Role == store.RoleSuperadmin {
-			return invalid("The site admin's role can't be changed.")
+			return invalid("The super admin's role can't be changed.")
 		}
 		if err := store.SetRole(r.Context(), tx, target.ID, in.Role); err != nil {
 			return err
@@ -479,7 +479,7 @@ func (s *Server) newAccountRole(ctx context.Context, username string) string {
 	return store.RoleUser
 }
 
-// ------------------------------------------------- people: site admin tools
+// ------------------------------------------------- people: super admin tools
 
 func (s *Server) createPerson(w http.ResponseWriter, r *http.Request) error {
 	if _, err := requireSuperadmin(r); err != nil {
@@ -602,14 +602,14 @@ func (s *Server) deletePerson(w http.ResponseWriter, r *http.Request) error {
 	}
 	id := r.PathValue("userId")
 	if id == me.ID {
-		return invalid("The site admin's own account can't be deleted here.")
+		return invalid("The super admin's own account can't be deleted here.")
 	}
 	target, err := store.PersonByID(r.Context(), s.store.DB(), id)
 	if err != nil {
 		return newErr(http.StatusNotFound, "not_found", "No such person.")
 	}
 	if target.Role == store.RoleSuperadmin {
-		return invalid("The site admin's account can't be deleted.")
+		return invalid("The super admin's account can't be deleted.")
 	}
 	if err := s.store.InTx(r.Context(), func(tx store.DBTX) error { return store.DeleteUser(r.Context(), tx, id) }); err != nil {
 		return err

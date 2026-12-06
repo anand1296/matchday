@@ -28,7 +28,7 @@ export function MatchCard({ match, onOpen, mine }: { match: Match; onOpen: (m: M
   const lineClass = (side: "a" | "b") => cx("truncate", winnerSide === side ? "font-bold text-emerald-800" : done && winnerSide ? "text-gray-500" : "text-slate-800");
   const rubbersDone = match.rubbers?.filter((r) => r.result).length ?? 0;
   return (
-    <button
+    <button type="button"
       onClick={() => onOpen(match)}
       disabled={match.bye}
       data-testid="match-card"
