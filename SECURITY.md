@@ -6,11 +6,11 @@ Please report vulnerabilities privately by opening a GitHub security advisory on
 
 ## Data we hold
 
-Name, username, date of birth (required); email and phone (optional); per-sport self-ratings; tournament data. Nothing else, and none of it is used for anything other than signing you in and running tournaments. Accounts can be deleted from the profile page.
+Name, username, password (stored only as a salted hash), date of birth (required); email and phone (optional); per-sport self-ratings; tournament data. Nothing else, and none of it is used for anything other than signing you in and running tournaments. Accounts can be deleted from the profile page.
 
 ## Known trade-off
 
-Sign-in uses a username and a date of birth, which is **not a secret**. See [docs/DECISIONS.md](docs/DECISIONS.md#adr-3-username--date-of-birth-sign-in) for the mitigations and the recommended upgrade (a second factor for organisers) before using Matchday for anything high-stakes.
+Sign-in uses a username and a password (salted PBKDF2-HMAC-SHA256, 600,000 iterations, constant-time comparison). Sign-in and password changes are rate-limited, and unknown usernames cost the same time as real ones. Accounts created before passwords existed set one the first time they sign in, using their date of birth once; see [docs/DECISIONS.md](docs/DECISIONS.md#adr-3-username--date-of-birth-sign-in). There is no password reset by email yet: a forgotten password needs the site admin to clear it in the database.
 
 ## What's in place
 

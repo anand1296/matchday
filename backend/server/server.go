@@ -104,6 +104,7 @@ func (s *Server) apiRoutes() http.Handler {
 	route("PATCH /me", s.updateProfile)
 	route("PUT /me/sports", s.saveSports)
 	route("DELETE /me", s.deleteAccount)
+	route("PUT /me/password", s.changePassword)
 	route("GET /people", s.listPeople)
 	route("PUT /people/{userId}/role", s.setRole)
 

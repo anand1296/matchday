@@ -49,8 +49,8 @@ export const session = {
     store.set((s) => ({ ...s, user }));
     return user;
   },
-  async signIn(username: string, dob: string) {
-    const user = await getApi().signIn(username, dob);
+  async signIn(username: string, password: string, dob?: string) {
+    const user = await getApi().signIn(username, password, dob);
     store.set((s) => ({ ...s, user }));
     return user;
   },

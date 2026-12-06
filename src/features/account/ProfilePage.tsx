@@ -4,7 +4,8 @@ import { Button, Card, Field, Modal, SectionTitle } from "../../components/ui.ts
 import { formatDate } from "../../lib/format.ts";
 import { type SportRating } from "../../lib/ratings.ts";
 import { href, navigate } from "../../state/route.ts";
-import { session, useSports, useUser } from "../../state/session.ts";
+import { passwordProblem } from "../../platform/validate.ts";
+import { getApi, session, useSports, useUser } from "../../state/session.ts";
 import { toast, toastError } from "../../state/toast.ts";
 import { SportRatingEditor } from "./SportRatingEditor.tsx";
 
@@ -12,6 +13,37 @@ interface ContactForm {
   name: string;
   email: string;
   phone: string;
+}
+
+function ChangePasswordCard({ username }: { username: string }) {
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<{ current: string; next: string }>();
+  return (
+    <Card>
+      <SectionTitle>Password</SectionTitle>
+      <form
+        noValidate
+        onSubmit={handleSubmit(async ({ current, next }) => {
+          try {
+            await getApi().changePassword(current, next);
+            reset();
+            toast("success", "Password changed");
+          } catch (error) {
+            toastError(error);
+          }
+        })}
+      >
+        <Field label="Current password" htmlFor="pw-current" error={errors.current?.message}>
+          <input id="pw-current" type="password" autoComplete="current-password" {...register("current", { required: "Enter your current password" })} />
+        </Field>
+        <Field label="New password" htmlFor="pw-new" hint="At least 8 characters." error={errors.next?.message}>
+          <input id="pw-new" type="password" autoComplete="new-password" {...register("next", { validate: (v) => passwordProblem(v, username) ?? true })} />
+        </Field>
+        <Button type="submit" disabled={isSubmitting}>
+          Change password
+        </Button>
+      </form>
+    </Card>
+  );
 }
 
 export function ProfilePage() {
@@ -89,6 +121,8 @@ export function ProfilePage() {
           Don't see your game? <a href={href("/sports/new")}>Create a custom game</a>. {sports.length} games available.
         </p>
       </Card>
+
+      <ChangePasswordCard username={user.username} />
 
       <Card className="border-red-100">
         <SectionTitle>Delete account</SectionTitle>

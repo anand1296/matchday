@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { Button, Card, Field, Stepper } from "../../components/ui.tsx";
 import { ratingProblem, type SportRating } from "../../lib/ratings.ts";
 import { ApiError } from "../../platform/types.ts";
-import { USERNAME_RE, dobProblem, normaliseUsername } from "../../platform/validate.ts";
+import { USERNAME_RE, dobProblem, normaliseUsername, passwordProblem } from "../../platform/validate.ts";
 import { href, navigate, useRoute } from "../../state/route.ts";
 import { session, useSports, useUser } from "../../state/session.ts";
 import { toast, toastError } from "../../state/toast.ts";
@@ -12,6 +12,7 @@ import { SportRatingEditor } from "./SportRatingEditor.tsx";
 interface IdentityForm {
   name: string;
   username: string;
+  password: string;
   dob: string;
   email: string;
   phone: string;
@@ -31,8 +32,8 @@ export function SignUpPage() {
   const [picked, setPicked] = useState<SportRating[]>([]);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
-  const form = useForm<IdentityForm>({ mode: "onTouched", defaultValues: { name: "", username: "", dob: "", email: "", phone: "" } });
-  const { register, handleSubmit, formState } = form;
+  const form = useForm<IdentityForm>({ mode: "onTouched", defaultValues: { name: "", username: "", password: "", dob: "", email: "", phone: "" } });
+  const { register, handleSubmit, formState, getValues } = form;
   const { errors } = formState;
 
   if (user) {
@@ -74,7 +75,7 @@ export function SignUpPage() {
   return (
     <div className="max-w-2xl mx-auto">
       <h1 className="text-3xl font-extrabold text-slate-800 mb-1">Join Matchday</h1>
-      <p className="text-gray-600 mb-5">Three details and you're in. No password, no spam, no tracking.</p>
+      <p className="text-gray-600 mb-5">A few details and you're in. No spam, no tracking.</p>
       <Stepper steps={["About you", "Your games"]} current={step} />
 
       <form onSubmit={handleSubmit(create)} noValidate>
@@ -90,7 +91,15 @@ export function SignUpPage() {
               {...register("username", { required: "Pick a username", validate: (v) => USERNAME_RE.test(normaliseUsername(v)) || "3-24 letters, numbers, dots, dashes or underscores" })}
             />
           </Field>
-          <Field label="Date of birth" htmlFor="dob" hint="Together with your username, this is how you sign in and how we tell people apart." error={errors.dob?.message}>
+          <Field label="Password" htmlFor="password" hint="At least 8 characters. A few random words is a good one." error={errors.password?.message}>
+            <input
+              id="password"
+              type="password"
+              autoComplete="new-password"
+              {...register("password", { validate: (v) => passwordProblem(v, getValues("username")) ?? true })}
+            />
+          </Field>
+          <Field label="Date of birth" htmlFor="dob" hint="Used to tell people apart in tournaments. It isn't how you sign in." error={errors.dob?.message}>
             <input id="dob" type="date" autoComplete="bday" max={new Date().toISOString().slice(0, 10)} {...register("dob", { validate: (v) => dobProblem(v) ?? true })} />
           </Field>
           <details className="mb-4 rounded-xl bg-gray-50 p-3">
@@ -106,7 +115,7 @@ export function SignUpPage() {
           <div className="flex justify-end">
             <Button
               onClick={async () => {
-                if (await form.trigger(["name", "username", "dob", "email", "phone"])) setStep(1);
+                if (await form.trigger(["name", "username", "password", "dob", "email", "phone"])) setStep(1);
               }}
             >
               Next: your games →
@@ -142,6 +151,7 @@ export function SignUpPage() {
 
 interface SignInForm {
   username: string;
+  password: string;
   dob: string;
 }
 
@@ -149,7 +159,8 @@ export function SignInPage() {
   const next = useNext();
   const user = useUser();
   const [busy, setBusy] = useState(false);
-  const { register, handleSubmit, formState: { errors } } = useForm<SignInForm>({ defaultValues: { username: "", dob: "" } });
+  const { register, handleSubmit, formState: { errors } } = useForm<SignInForm>({ defaultValues: { username: "", password: "", dob: "" } });
+  const [legacy, setLegacy] = useState(false);
   if (user) {
     return (
       <Card className="max-w-md mx-auto text-center">
@@ -160,7 +171,7 @@ export function SignInPage() {
   const submit = async (values: SignInForm) => {
     setBusy(true);
     try {
-      const signedIn = await session.signIn(values.username, values.dob);
+      const signedIn = await session.signIn(values.username, values.password, legacy ? values.dob : undefined);
       toast("success", `Welcome back, ${signedIn.name.split(" ")[0]}!`);
       navigate(next);
     } catch (error) {
@@ -172,15 +183,29 @@ export function SignInPage() {
   return (
     <div className="max-w-md mx-auto">
       <h1 className="text-3xl font-extrabold text-slate-800 mb-1">Welcome back</h1>
-      <p className="text-gray-600 mb-5">Sign in with your username and date of birth.</p>
+      <p className="text-gray-600 mb-5">Sign in with your username and password.</p>
       <Card>
         <form onSubmit={handleSubmit(submit)} noValidate>
           <Field label="Username" htmlFor="si-username" error={errors.username?.message}>
             <input id="si-username" autoComplete="username" autoCapitalize="none" {...register("username", { required: "Enter your username" })} />
           </Field>
-          <Field label="Date of birth" htmlFor="si-dob" error={errors.dob?.message}>
-            <input id="si-dob" type="date" {...register("dob", { required: "Enter your date of birth" })} />
+          <Field label={legacy ? "Choose a password" : "Password"} htmlFor="si-password" hint={legacy ? "At least 8 characters. You'll use it from now on." : undefined} error={errors.password?.message}>
+            <input
+              id="si-password"
+              type="password"
+              autoComplete={legacy ? "new-password" : "current-password"}
+              {...register("password", { required: "Enter your password" })}
+            />
           </Field>
+          <label className="flex items-center gap-2 text-sm text-gray-700 mb-4">
+            <input type="checkbox" checked={legacy} onChange={(e) => setLegacy(e.target.checked)} />
+            I don't have a password yet (I joined before passwords)
+          </label>
+          {legacy && (
+            <Field label="Date of birth" htmlFor="si-dob" hint="Just this once, to show it's you." error={errors.dob?.message}>
+              <input id="si-dob" type="date" {...register("dob", { required: "Enter your date of birth" })} />
+            </Field>
+          )}
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}
           </Button>

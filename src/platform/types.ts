@@ -39,6 +39,7 @@ export interface SignUpInput {
   name: string;
   username: string;
   dob: string;
+  password: string;
   email?: string;
   phone?: string;
   sports: SportRating[];
@@ -133,7 +134,12 @@ export interface Api {
   mode: "local" | "server";
   bootstrap(): Promise<Bootstrap>;
   signUp(input: SignUpInput): Promise<User>;
-  signIn(username: string, dob: string): Promise<User>;
+  /**
+   * Sign in with a password. Accounts created before passwords existed pass their date of birth once,
+   * which proves it is them while they choose a password.
+   */
+  signIn(username: string, password: string, dob?: string): Promise<User>;
+  changePassword(current: string, next: string): Promise<void>;
   signOut(): Promise<void>;
   updateProfile(patch: { name?: string; email?: string | null; phone?: string | null }): Promise<User>;
   saveSports(sports: SportRating[]): Promise<User>;
