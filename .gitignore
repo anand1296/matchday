@@ -24,3 +24,13 @@ dist-ssr
 *.sw?
 
 .vercel
+
+# Playwright
+test-results
+playwright-report
+
+# Local env and Go build output
+.env
+.env.local
+/bin
+/tmp-go

@@ -1,28 +1,19 @@
-/* ✅ Import Tailwind layers */
+/* Matchday styles: Tailwind v4 plus a few base rules. */
 @import "tailwindcss";
 
-/* ✅ Custom utilities */
 @utility text-2xs {
   font-size: 10px;
 }
 
-/* ✅ Set global sizing & smooth transitions */
 html,
 body,
 #root {
-  height: 100%;
+  min-height: 100%;
   width: 100%;
   margin: 0;
   padding: 0;
-  transition: background-color 0.4s ease, color 0.4s ease;
 }
 
-/* ✅ Base Tailwind styling */
-body {
-  @apply bg-gray-50 text-slate-800 antialiased;
-}
-
-/* ✅ Global typography setup */
 :root {
   font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
   line-height: 1.5;
@@ -31,30 +22,64 @@ body {
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  --brand: #059669;
+  --brand-ink: #064e3b;
+  --accent: #4f46e5;
 }
 
-/* ✅ Tailwind handles color schemes, no need for custom media queries */
-a {
-  @apply font-medium text-indigo-600 hover:text-indigo-500 transition-colors;
+/* Base rules live in the base layer so utility classes always win without `!`. */
+@layer base {
+  body {
+    @apply bg-gray-50 text-slate-800 antialiased;
+  }
+
+  a {
+    @apply font-medium text-indigo-600 hover:text-indigo-500 transition-colors;
+  }
+
+  button {
+    @apply cursor-pointer transition duration-200;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    @apply outline-2 outline-offset-2 outline-emerald-500;
+  }
+
+  button:disabled {
+    @apply opacity-50 cursor-not-allowed;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    @apply bg-white text-gray-800 border border-gray-300 rounded-lg px-3 py-2 text-base w-full transition-colors;
+  }
+
+  input[type="range"] {
+    @apply w-full accent-emerald-600;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    @apply accent-emerald-600 w-4 h-4;
+  }
 }
 
-/* ✅ Buttons (tailwind-first approach) */
-button {
-  @apply bg-gray-800/80 text-white rounded-lg border border-transparent px-4 py-2 text-base font-medium cursor-pointer transition duration-200;
+.page-bg {
+  background: linear-gradient(135deg, #ecfdf5 0%, #eef2ff 60%, #fff7ed 100%);
 }
 
-button:hover {
-  @apply scale-102;
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
-button:focus,
-button:focus-visible {
-  @apply outline-none;
-}
-button:disabled {
-  @apply opacity-50 cursor-default;
-}
-
-input {
-  @apply bg-white/80 text-gray-800/80 border-gray-300 rounded-lg px-3 py-2 text-base w-full transition-colors;
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

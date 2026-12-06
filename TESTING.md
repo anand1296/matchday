@@ -1,4 +1,31 @@
-# 🧪 Team Balancer — Manual Test Checklist
+# 🧪 Matchday — Testing
+
+Automated first, manual for what a person should still eyeball.
+
+| Level | Command | Covers |
+|---|---|---|
+| Engines + local API | `npm test` | draws, Swiss, scoring, standings, rubbers/boards, lifecycle, permissions |
+| Type + lint | `npm run typecheck && npm run lint` | strict TypeScript, React rules |
+| End-to-end | `npm run test:e2e` | **Use case 1** (table tennis teams: create, join, draw, score, champion) and **Use case 2** (chess Swiss with withdrawal; chess teams on four boards with alternating colours) |
+| Go | `go vet ./... && go test ./...` | validation, CSRF, rate limits; with `TEST_DATABASE_URL` the full lifecycle over HTTP |
+
+## Manual checklist before a release
+
+| Area | Check | Status |
+|---|---|---|
+| Create wizard | Each sport reaches *Review*; custom game appears in step 1 | ☐ |
+| Join | Join, withdraw, rejoin; closed deadline blocks both | ☐ |
+| Organiser | Add guest, move player, auto-balance, draw, score, clear a result | ☐ |
+| Spectator | Cannot score; sees rules, fixtures, standings; own matches highlighted | ☐ |
+| Swiss | Next round pairs; remove last round re-pairs | ☐ |
+| League | After the last match: champion / extra round / knockout | ☐ |
+| Mobile (≤640px) | Bracket scrolls, dialogs fit, tabs reachable | ☐ |
+| Keyboard | Escape closes dialogs; every control reachable and labelled | ☐ |
+| Team Balancer | `#/balancer` still balances and "Clear all" keeps tournament data | ☐ |
+
+---
+
+## Original Team Balancer checks
 
 This file tracks the core functionality and responsiveness verification before deployment.
 

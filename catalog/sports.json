@@ -1,0 +1,366 @@
+[
+  {
+    "id": "football",
+    "name": "Football",
+    "emoji": "⚽",
+    "tagline": "Two teams, one ball, ninety minutes.",
+    "description": "Association football (soccer). Goals decide the match; leagues award points, knockouts need a winner.",
+    "participantKinds": ["team"],
+    "teamSize": { "min": 5, "max": 16, "default": 11 },
+    "teamMode": "direct",
+    "formats": ["league", "knockout", "groups_knockout"],
+    "scoring": { "kind": "score", "allowDraw": true, "unit": "goals" },
+    "points": { "win": 3, "draw": 1, "loss": 0 },
+    "knockoutTiebreak": "Extra time, then a penalty shoot-out",
+    "ratingLabel": "Football skill",
+    "skills": [],
+    "specializations": [],
+    "rules": [
+      {
+        "title": "The match",
+        "items": [
+          "Two teams of up to 11 players (5-a-side and 7-a-side are common for casual tournaments). A match is two halves of 45 minutes with a short break.",
+          "The team that scores more goals wins. A goal counts when the whole ball crosses the line between the posts and under the bar.",
+          "The match restarts with a kick-off at the centre after every goal."
+        ]
+      },
+      {
+        "title": "Key laws",
+        "items": [
+          "Only the goalkeeper may handle the ball inside their own penalty area.",
+          "Offside: an attacker is offside if they are closer to the goal line than both the ball and the second-last defender when the ball is played to them in the opponent's half.",
+          "Fouls give free kicks or penalties. Yellow cards are cautions; two yellows or a red card means the player is sent off.",
+          "Throw-ins, corner kicks and goal kicks restart play when the ball leaves the field."
+        ]
+      },
+      {
+        "title": "Tournament conventions",
+        "items": [
+          "League: 3 points for a win, 1 for a draw, 0 for a loss. Ties on points are broken by goal difference, then goals scored, then head-to-head.",
+          "Knockout: a drawn match goes to extra time and then a penalty shoot-out. Record the shoot-out winner as the tiebreak winner."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "basketball",
+    "name": "Basketball",
+    "emoji": "🏀",
+    "tagline": "Run, pass, dunk, repeat.",
+    "description": "Five-a-side court game. The higher score wins; overtime settles ties so there are no draws.",
+    "participantKinds": ["team"],
+    "teamSize": { "min": 3, "max": 12, "default": 5 },
+    "teamMode": "direct",
+    "formats": ["league", "knockout", "groups_knockout"],
+    "scoring": { "kind": "score", "allowDraw": false, "unit": "points" },
+    "points": { "win": 2, "draw": 1, "loss": 1 },
+    "knockoutTiebreak": "Overtime periods until a team leads",
+    "ratingLabel": "Basketball skill",
+    "skills": [],
+    "specializations": [],
+    "rules": [
+      {
+        "title": "The match",
+        "items": [
+          "Five players per team on court. FIBA games are four 10-minute quarters (NBA: four 12-minute quarters). 3x3 is played to 21 points or 10 minutes.",
+          "A field goal is worth 2 points, 3 points from behind the arc, and 1 point for each free throw (2 and 1 point in 3x3).",
+          "If scores are level at the end of regulation, play continues in 5-minute overtime periods until one team leads."
+        ]
+      },
+      {
+        "title": "Key rules",
+        "items": [
+          "Dribble to move with the ball. Taking steps without dribbling is a travel; dribbling, stopping and dribbling again is a double dribble.",
+          "The offence must shoot within 24 seconds (shot clock).",
+          "Five personal fouls and a player is fouled out. After a team passes its foul limit in a period, the opponent shoots free throws.",
+          "Over-and-back, three-second, and backcourt violations turn the ball over."
+        ]
+      },
+      {
+        "title": "Tournament conventions",
+        "items": [
+          "League: 2 points for a win and 1 for a loss (FIBA style). Ties are broken by head-to-head, then point difference, then points scored.",
+          "Knockout: no draws; overtime decides the winner so a recorded score always has a winner."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "table-tennis",
+    "name": "Table tennis",
+    "emoji": "🏓",
+    "tagline": "Fast hands, faster rallies.",
+    "description": "Racket sport on a table. Games to 11 (win by 2), matches usually best of 5. Singles, doubles or team ties.",
+    "participantKinds": ["single", "double", "team"],
+    "teamSize": { "min": 2, "max": 5, "default": 3 },
+    "teamMode": "rubbers",
+    "formats": ["league", "knockout", "groups_knockout", "swiss"],
+    "scoring": {
+      "kind": "sets",
+      "allowDraw": false,
+      "unit": "games",
+      "sets": { "bestOf": 5, "pointsToWin": 11, "winBy": 2, "strict": true }
+    },
+    "points": { "win": 2, "draw": 1, "loss": 0 },
+    "knockoutTiebreak": "Deciding rubber",
+    "ratingLabel": "Table tennis skill",
+    "skills": [],
+    "specializations": [],
+    "teamPresets": [
+      { "id": "davis", "name": "Davis Cup style", "description": "4 singles + 1 doubles, first to 3 rubbers", "rubbers": ["singles", "singles", "doubles", "singles", "singles"] },
+      { "id": "classic", "name": "Classic 2+1", "description": "2 singles + 1 doubles, first to 2 rubbers", "rubbers": ["singles", "singles", "doubles"] },
+      { "id": "extended", "name": "Extended 3+2", "description": "3 singles + 2 doubles, first to 3 rubbers", "rubbers": ["singles", "doubles", "singles", "doubles", "singles"] }
+    ],
+    "rules": [
+      {
+        "title": "Scoring",
+        "items": [
+          "A game is played to 11 points and must be won by 2. At 10-10 play continues until one player leads by 2.",
+          "A match is best of 5 games (first to 3). Finals are sometimes best of 7.",
+          "A point is scored on every rally (rally scoring)."
+        ]
+      },
+      {
+        "title": "Serving",
+        "items": [
+          "Each player serves 2 points in a row, then the serve passes to the opponent. From 10-10 the serve alternates every point.",
+          "The serve must be tossed at least 16 cm, struck behind the end line and bounce once on each side.",
+          "In doubles, the serve must go from the right half of the server's court to the opponent's right half, and partners alternate hitting."
+        ]
+      },
+      {
+        "title": "Team ties (Davis Cup style)",
+        "items": [
+          "A team tie is made of rubbers: singles and doubles matches between players of the two teams.",
+          "The first team to win more than half the rubbers wins the tie. Remaining rubbers may be left unplayed (dead rubbers).",
+          "Each rubber is a normal best-of-5 match. Teams choose their lineup for each rubber from their squad (up to 5 players)."
+        ]
+      },
+      {
+        "title": "Tournament conventions",
+        "items": [
+          "League: 2 points for a win, 0 for a loss. Ties are broken by head-to-head, then game difference, then rally-point difference."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "badminton",
+    "name": "Badminton",
+    "emoji": "🏸",
+    "tagline": "Smash, drop, clear, win.",
+    "description": "Racket sport over a high net. Best of three games to 21 with rally scoring.",
+    "participantKinds": ["single", "double", "team"],
+    "teamSize": { "min": 2, "max": 5, "default": 3 },
+    "teamMode": "rubbers",
+    "formats": ["league", "knockout", "groups_knockout", "swiss"],
+    "scoring": {
+      "kind": "sets",
+      "allowDraw": false,
+      "unit": "games",
+      "sets": { "bestOf": 3, "pointsToWin": 21, "winBy": 2, "cap": 30, "strict": true }
+    },
+    "points": { "win": 2, "draw": 1, "loss": 0 },
+    "knockoutTiebreak": "Deciding rubber",
+    "ratingLabel": "Badminton skill",
+    "skills": [],
+    "specializations": [],
+    "teamPresets": [
+      { "id": "davis", "name": "5-rubber tie", "description": "3 singles + 2 doubles (Thomas/Uber Cup style)", "rubbers": ["singles", "doubles", "singles", "doubles", "singles"] },
+      { "id": "classic", "name": "Classic 2+1", "description": "2 singles + 1 doubles", "rubbers": ["singles", "singles", "doubles"] }
+    ],
+    "rules": [
+      {
+        "title": "Scoring",
+        "items": [
+          "Matches are best of 3 games. A game is played to 21 points with rally scoring, and must be won by 2.",
+          "At 29-29 the next point wins the game (a 30-point cap).",
+          "The winner of a rally scores a point and serves next. The side that wins a game serves first in the next."
+        ]
+      },
+      {
+        "title": "Play",
+        "items": [
+          "The serve is made underhand, with the shuttle struck below the waist, diagonally into the opponent's service court.",
+          "Players change ends after each game, and in the third game when the leader reaches 11.",
+          "In doubles the service court is shorter and wider; after winning a rally on serve, the server switches courts."
+        ]
+      },
+      {
+        "title": "Faults",
+        "items": [
+          "Shuttle lands out, hits the net or ceiling, is hit twice in succession, or the player touches the net: fault.",
+          "A let is called for unforeseen interruptions and the rally is replayed."
+        ]
+      },
+      {
+        "title": "Tournament conventions",
+        "items": [
+          "League: 2 points for a win, 0 for a loss. Ties are broken by head-to-head, then game difference, then point difference.",
+          "Team ties use rubbers (singles and doubles); the team that wins most rubbers wins the tie."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chess",
+    "name": "Chess",
+    "emoji": "♟️",
+    "tagline": "Sixty-four squares, endless plans.",
+    "description": "FIDE chess. 1 point for a win, half for a draw. Swiss system is the standard for open events; team events play on four boards.",
+    "participantKinds": ["single", "team"],
+    "teamSize": { "min": 4, "max": 6, "default": 4 },
+    "teamMode": "boards",
+    "boards": 4,
+    "formats": ["swiss", "league", "knockout", "groups_knockout"],
+    "scoring": { "kind": "outcome", "allowDraw": true, "unit": "points" },
+    "points": { "win": 1, "draw": 0.5, "loss": 0 },
+    "teamPoints": { "win": 2, "draw": 1, "loss": 0 },
+    "knockoutTiebreak": "Rapid or blitz tiebreak games, then Armageddon",
+    "ratingLabel": "Chess strength",
+    "skills": [],
+    "specializations": [],
+    "rules": [
+      {
+        "title": "Scoring and results",
+        "items": [
+          "A win scores 1 point, a draw ½ and a loss 0. Results are recorded as 1-0, ½-½ or 0-1 from White's side.",
+          "Checkmate, resignation, a lost game on time, or a forfeit all end the game. Draws happen by agreement, stalemate, threefold repetition, the fifty-move rule or insufficient material."
+        ]
+      },
+      {
+        "title": "Key rules",
+        "items": [
+          "White moves first. Touch-move: a touched piece must be moved if it has a legal move.",
+          "Special moves: castling, en passant and pawn promotion.",
+          "Time controls vary: classical (60+ minutes each), rapid (10-60) and blitz (under 10), usually with an increment."
+        ]
+      },
+      {
+        "title": "Swiss system",
+        "items": [
+          "Players are paired each round against opponents with the same (or similar) score; nobody is eliminated and nobody plays the same opponent twice.",
+          "The number of rounds is usually about log2(players) so that one clear winner emerges (7-9 rounds is typical for open events).",
+          "With an odd number of players one player gets a bye (a point without playing), never twice.",
+          "Colours alternate as much as possible. Final ranking tiebreaks: Buchholz (sum of opponents' scores), then wins."
+        ]
+      },
+      {
+        "title": "Team matches (Olympiad / World Cup style)",
+        "items": [
+          "A team match is played on four boards. Colours alternate by board: if Team A has White on board 1, it has Black on board 2, White on board 3 and Black on board 4.",
+          "The team with the higher total of board points wins the match: 2 match points for a win, 1 for a draw, 0 for a loss. Game points are the first tiebreak.",
+          "In knockout team matches a 2-2 draw goes to tiebreak games; record the winner as the tiebreak winner."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "carrom",
+    "name": "Carrom",
+    "emoji": "🎯",
+    "tagline": "Flick, pocket, cover the queen.",
+    "description": "Tabletop flicking game. Pocket your coins and cover the queen. Games run to 25 points; matches are best of three.",
+    "participantKinds": ["single", "double", "team"],
+    "teamSize": { "min": 2, "max": 5, "default": 3 },
+    "teamMode": "rubbers",
+    "formats": ["league", "knockout", "groups_knockout", "swiss"],
+    "scoring": {
+      "kind": "sets",
+      "allowDraw": false,
+      "unit": "games",
+      "sets": { "bestOf": 3, "pointsToWin": 25, "winBy": 1, "strict": false }
+    },
+    "points": { "win": 2, "draw": 1, "loss": 0 },
+    "knockoutTiebreak": "Deciding board",
+    "ratingLabel": "Carrom skill",
+    "skills": [],
+    "specializations": [],
+    "teamPresets": [
+      { "id": "classic", "name": "Classic 2+1", "description": "2 singles + 1 doubles", "rubbers": ["singles", "singles", "doubles"] },
+      { "id": "davis", "name": "5-rubber tie", "description": "3 singles + 2 doubles", "rubbers": ["singles", "doubles", "singles", "doubles", "singles"] }
+    ],
+    "rules": [
+      {
+        "title": "Equipment and setup",
+        "items": [
+          "A square board with a pocket in each corner. One player uses the 9 white coins, the other the 9 black coins; the red queen goes in the centre.",
+          "Each player flicks a striker from their baseline to pocket their own coins."
+        ]
+      },
+      {
+        "title": "Scoring",
+        "items": [
+          "A board ends when one player has pocketed all of their coins. The winner scores 1 point for each of the opponent's coins left on the board, plus 3 points if they covered the queen.",
+          "A game is played to 25 points, or the highest score after 8 boards. A match is usually best of 3 games.",
+          "In doubles, partners sit opposite each other and play alternately."
+        ]
+      },
+      {
+        "title": "The queen and fouls",
+        "items": [
+          "The queen must be covered: pocket one of your own coins directly after it. If you fail, the queen returns to the centre.",
+          "Pocketing the striker is a foul: one of your pocketed coins returns to the board.",
+          "You keep your turn as long as you pocket one of your coins."
+        ]
+      },
+      {
+        "title": "Tournament conventions",
+        "items": [
+          "League: 2 points for a win, 0 for a loss. Ties are broken by head-to-head, game difference, then points difference.",
+          "Matchday records each game's final points, so you can enter the score of every game in the match."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cricket",
+    "name": "Cricket",
+    "emoji": "🏏",
+    "tagline": "Bat, bowl, field, argue about the weather.",
+    "description": "Bat-and-ball team sport. The side with more runs wins; ties and no-results are possible in leagues.",
+    "participantKinds": ["team"],
+    "teamSize": { "min": 6, "max": 15, "default": 11 },
+    "teamMode": "direct",
+    "formats": ["league", "knockout", "groups_knockout"],
+    "scoring": { "kind": "score", "allowDraw": true, "unit": "runs" },
+    "points": { "win": 2, "draw": 1, "loss": 0 },
+    "knockoutTiebreak": "Super Over",
+    "ratingLabel": "Cricket skill",
+    "skills": [
+      { "id": "batting", "name": "Batting" },
+      { "id": "bowling", "name": "Bowling" }
+    ],
+    "specializations": [
+      { "id": "batsman", "name": "Batsman", "description": "Mainly picked for runs", "primarySkills": ["batting"] },
+      { "id": "bowler", "name": "Bowler", "description": "Mainly picked for wickets", "primarySkills": ["bowling"] },
+      { "id": "all-rounder", "name": "All-rounder", "description": "Contributes with bat and ball", "primarySkills": ["batting", "bowling"] },
+      { "id": "wicket-keeper", "name": "Wicket-keeper", "description": "Keeps wicket and bats", "primarySkills": ["batting"] }
+    ],
+    "rules": [
+      {
+        "title": "The match",
+        "items": [
+          "Two teams of 11. Each team bats once in limited-overs formats (T20: 20 overs, ODI: 50 overs). The team that scores more runs wins.",
+          "An over is six legal deliveries from one bowler. An innings ends when all overs are bowled or 10 wickets have fallen.",
+          "Runs come from running between the wickets, or boundaries (4 along the ground, 6 over the rope)."
+        ]
+      },
+      {
+        "title": "Dismissals",
+        "items": [
+          "A batter is out if bowled, caught, LBW, run out, stumped or hit wicket.",
+          "Wides and no-balls give extra runs and the delivery is bowled again."
+        ]
+      },
+      {
+        "title": "Tournament conventions",
+        "items": [
+          "League: 2 points for a win, 1 for a tie or no result, 0 for a loss. Ties on points are broken by wins, then head-to-head, then run difference (a simple stand-in for net run rate).",
+          "Knockout: a tied match is settled by a Super Over; record the winner as the tiebreak winner.",
+          "Matchday records each team's runs as the score."
+        ]
+      }
+    ]
+  }
+]

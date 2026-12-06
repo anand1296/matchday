@@ -1,0 +1,102 @@
+import { balancePairs, balanceTeams } from "./balance.ts";
+import { maxPlayersPerEntry } from "./lifecycle.ts";
+import type { Entry, Player, TournamentConfig } from "./types.ts";
+import type { Rng } from "./util.ts";
+
+const TEAM_NAMES = [
+  "Falcons", "Strikers", "Comets", "Titans", "Vipers", "Rockets", "Wolves", "Mavericks",
+  "Phoenix", "Blazers", "Thunder", "Hawks", "Pirates", "Ninjas", "Dragons", "Sharks",
+];
+
+export function pairName(players: Player[]): string {
+  return players.map((p) => p.name).join(" / ");
+}
+
+export function entryFor(config: TournamentConfig, id: string, players: Player[], name?: string): Entry {
+  return {
+    id,
+    name: name?.trim() || (config.kind === "team" ? "New team" : pairName(players)),
+    playerIds: players.map((p) => p.id),
+    seed: null,
+    group: null,
+  };
+}
+
+/** Players who are registered but not in any entry yet (the "pool"). */
+export function unassignedPlayers(players: Player[], entries: Entry[]): Player[] {
+  const placed = new Set(entries.flatMap((e) => e.playerIds));
+  return players.filter((p) => !placed.has(p.id));
+}
+
+export function entryCapacityLeft(config: TournamentConfig, entry: Entry): number {
+  return maxPlayersPerEntry(config) - entry.playerIds.length;
+}
+
+/** Removes a player everywhere; entries left empty disappear (and singles/pairs follow their player). */
+export function removePlayer(config: TournamentConfig, players: Player[], entries: Entry[], playerId: string) {
+  const nextPlayers = players.filter((p) => p.id !== playerId);
+  const byId = new Map(nextPlayers.map((p) => [p.id, p]));
+  const nextEntries = entries
+    .map((e) => ({ ...e, playerIds: e.playerIds.filter((id) => id !== playerId) }))
+    .filter((e) => e.playerIds.length > 0)
+    .map((e) => (config.kind === "team" ? e : { ...e, name: pairName(e.playerIds.map((id) => byId.get(id)!).filter(Boolean)) }));
+  return { players: nextPlayers, entries: nextEntries };
+}
+
+/** Moves a player into another entry (or out, with `null`). Respects capacity. */
+export function movePlayer(
+  config: TournamentConfig,
+  entries: Entry[],
+  playerId: string,
+  toEntryId: string | null,
+): { entries: Entry[]; error: string | null } {
+  const target = toEntryId ? entries.find((e) => e.id === toEntryId) : null;
+  if (toEntryId && !target) return { entries, error: "That team doesn't exist." };
+  if (target && !target.playerIds.includes(playerId) && entryCapacityLeft(config, target) <= 0) {
+    return { entries, error: `${target.name} is full (${maxPlayersPerEntry(config)} players).` };
+  }
+  const next = entries
+    .map((e) => ({ ...e, playerIds: e.playerIds.filter((id) => id !== playerId) }))
+    .map((e) => (e.id === toEntryId ? { ...e, playerIds: [...e.playerIds, playerId] } : e))
+    .filter((e) => e.playerIds.length > 0 || e.id === toEntryId);
+  return { entries: next, error: null };
+}
+
+/**
+ * Builds entries for everyone not placed yet:
+ *  - singles: one entry per player
+ *  - doubles: balanced pairs (strongest with weakest)
+ *  - teams:   `teamCount` balanced teams (Team Balancer's algorithm)
+ */
+export function autoBalance(
+  config: TournamentConfig,
+  players: Player[],
+  entries: Entry[],
+  rng: Rng,
+  nextId: () => string,
+  teamCount?: number,
+): Entry[] {
+  const pool = unassignedPlayers(players, entries);
+  if (pool.length === 0) return entries;
+  if (config.kind === "single") {
+    return [...entries, ...pool.map((p) => entryFor(config, nextId(), [p]))];
+  }
+  if (config.kind === "double") {
+    return [...entries, ...balancePairs(pool, rng).map((pair) => entryFor(config, nextId(), pair))];
+  }
+  const size = Math.max(2, config.teamSize);
+  const count = Math.max(1, teamCount ?? Math.ceil(pool.length / size));
+  const used = new Set(entries.map((e) => e.name));
+  let n = 0;
+  const teams = balanceTeams(pool, count, rng).filter((t) => t.length > 0);
+  return [
+    ...entries,
+    ...teams.map((team) => {
+      let name = TEAM_NAMES[n % TEAM_NAMES.length];
+      n++;
+      while (used.has(name)) name = `${name} ${n++}`;
+      used.add(name);
+      return entryFor(config, nextId(), team, name);
+    }),
+  ];
+}
