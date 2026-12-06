@@ -136,3 +136,7 @@ docs/                      SPEC, ARCHITECTURE, DECISIONS
 ## 🔐 Privacy
 
 Required to register: **name, username, date of birth.** Optional: email, phone. Used only to sign you in and to let organisers see who is playing. No analytics, no tracking, no ads, no third-party scripts. You can delete your account at any time from your profile.
+
+## Roles
+
+Only the site admin (`SUPERADMIN_USERNAME`) and admins can create tournaments; everyone else can join and view. The site admin manages admins from the **People** page.

@@ -68,7 +68,7 @@ func (s *Server) signUp(w http.ResponseWriter, r *http.Request) error {
 	}
 	user := &store.User{
 		ID: auth.ID("u", 10), Name: id.Name, Username: id.Username, DOB: id.DOB, Email: id.Email, Phone: id.Phone,
-		CreatedAt: s.now().UTC(), Sports: raw,
+		CreatedAt: s.now().UTC(), Sports: raw, Role: s.roleFor(id.Username),
 	}
 	if err := store.CreateUser(r.Context(), s.store.DB(), user); err != nil {
 		if err == store.ErrConflict {
@@ -103,6 +103,12 @@ func (s *Server) logIn(w http.ResponseWriter, r *http.Request) error {
 			return newErr(http.StatusUnauthorized, "invalid_login", "We couldn't find that username and date of birth.")
 		}
 		return err
+	}
+	if s.isSuperadmin(user.Username) && user.Role != store.RoleSuperadmin {
+		if err := store.SetRole(r.Context(), s.store.DB(), user.ID, store.RoleSuperadmin); err != nil {
+			return err
+		}
+		user.Role = store.RoleSuperadmin
 	}
 	_ = store.PurgeExpiredSessions(r.Context(), s.store.DB())
 	if err := s.startSession(w, r, user.ID); err != nil {
@@ -302,5 +308,78 @@ func (s *Server) deleteSport(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	writeNoContent(w)
+	return nil
+}
+
+func (s *Server) isSuperadmin(username string) bool {
+	return s.cfg.SuperadminUsername != "" && username == s.cfg.SuperadminUsername
+}
+
+// roleFor is the role a brand-new account gets.
+func (s *Server) roleFor(username string) string {
+	if s.isSuperadmin(username) {
+		return store.RoleSuperadmin
+	}
+	return store.RoleUser
+}
+
+// ------------------------------------------------------------------ people
+
+func requireSuperadmin(r *http.Request) (*store.User, error) {
+	user, err := requireUser(r)
+	if err != nil {
+		return nil, err
+	}
+	if user.Role != store.RoleSuperadmin {
+		return nil, newErr(http.StatusForbidden, "forbidden", "Only the site admin can do that.")
+	}
+	return user, nil
+}
+
+func (s *Server) listPeople(w http.ResponseWriter, r *http.Request) error {
+	if _, err := requireSuperadmin(r); err != nil {
+		return err
+	}
+	people, err := store.ListPeople(r.Context(), s.store.DB())
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, people)
+	return nil
+}
+
+func (s *Server) setRole(w http.ResponseWriter, r *http.Request) error {
+	if _, err := requireSuperadmin(r); err != nil {
+		return err
+	}
+	var in struct {
+		Role string `json:"role"`
+	}
+	if err := decode(w, r, smallBody, &in); err != nil {
+		return err
+	}
+	if in.Role != store.RoleUser && in.Role != store.RoleAdmin {
+		return invalid("Roles you can give are \"user\" and \"admin\".")
+	}
+	var person *store.Person
+	err := s.store.InTx(r.Context(), func(tx store.DBTX) error {
+		target, err := store.PersonByID(r.Context(), tx, r.PathValue("userId"))
+		if err != nil {
+			return newErr(http.StatusNotFound, "not_found", "No such person.")
+		}
+		if target.Role == store.RoleSuperadmin {
+			return invalid("The site admin's role can't be changed.")
+		}
+		if err := store.SetRole(r.Context(), tx, target.ID, in.Role); err != nil {
+			return err
+		}
+		target.Role = in.Role
+		person = target
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, person)
 	return nil
 }

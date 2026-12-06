@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/anand1296/matchday/backend/auth"
+	"github.com/anand1296/matchday/backend/store"
 	"github.com/anand1296/matchday/catalog"
 )
 
@@ -70,6 +71,8 @@ func TestProtectedRoutesRequireSignIn(t *testing.T) {
 		{"POST", "/api/sports"},
 		{"POST", "/api/tournaments"},
 		{"POST", "/api/tournaments/abc/join"},
+		{"GET", "/api/people"},
+		{"PUT", "/api/people/u-1/role"},
 	} {
 		rec := do(h, c.method, c.path, `{}`, map[string]string{csrfHeader: "1"})
 		if rec.Code != http.StatusUnauthorized {
@@ -186,5 +189,26 @@ func TestRemovePlayerRenamesPairs(t *testing.T) {
 	players, entries := removePlayer(cfg, nil, nil, "x")
 	if len(players) != 0 || len(entries) != 0 {
 		t.Error("removing from nothing is a no-op")
+	}
+}
+
+func TestOnlyAdminsCanCreateTournaments(t *testing.T) {
+	for role, want := range map[string]bool{"user": false, "admin": true, "superadmin": true, "": false} {
+		if got := store.CanCreateTournaments(role); got != want {
+			t.Errorf("CanCreateTournaments(%q) = %v, want %v", role, got, want)
+		}
+	}
+}
+
+func TestSuperadminComesFromConfig(t *testing.T) {
+	srv, err := New(Config{SuperadminUsername: "boss"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if srv.roleFor("boss") != store.RoleSuperadmin || srv.roleFor("someone") != store.RoleUser {
+		t.Error("only the configured username becomes superadmin")
+	}
+	if none := newTestServer(t); none.roleFor("boss") != store.RoleUser {
+		t.Error("with no SUPERADMIN_USERNAME nobody is superadmin")
 	}
 }

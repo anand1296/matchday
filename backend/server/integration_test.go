@@ -51,12 +51,12 @@ func (c *client) call(method, path string, body any, out any) int {
 	return res.StatusCode
 }
 
-func integrationServer(t *testing.T) *httptest.Server {
+func integrationServer(t *testing.T, superadmin string) *httptest.Server {
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("TEST_DATABASE_URL not set")
 	}
-	srv, err := Build(context.Background(), Config{DatabaseURL: url, AutoMigrate: true, LoginPerHour: 1000})
+	srv, err := Build(context.Background(), Config{DatabaseURL: url, AutoMigrate: true, LoginPerHour: 1000, SuperadminUsername: superadmin})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,9 +94,9 @@ func signUp(t *testing.T, c *client, username string) {
 }
 
 func TestTournamentLifecycle(t *testing.T) {
-	ts := integrationServer(t)
-	defer ts.Close()
 	suffix := strings.ToLower(time.Now().Format("150405"))
+	ts := integrationServer(t, "org"+suffix)
+	defer ts.Close()
 	admin, p1, p2, p3 := newClient(t, ts.URL), newClient(t, ts.URL), newClient(t, ts.URL), newClient(t, ts.URL)
 	signUp(t, admin, "org"+suffix)
 	for i, c := range []*client{p1, p2, p3} {
@@ -109,6 +109,23 @@ func TestTournamentLifecycle(t *testing.T) {
 	}
 	if code := newClient(t, ts.URL).call("POST", "/auth/login", map[string]any{"username": "org" + suffix, "dob": "1990-01-01"}, nil); code != http.StatusUnauthorized {
 		t.Errorf("wrong dob = %d", code)
+	}
+
+	// Only admins create tournaments: a plain user is refused until the superadmin promotes them.
+	newTournament := map[string]any{
+		"name": "Integration Open", "sportId": "chess", "description": "", "maxEntries": nil,
+		"registrationDeadline": time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339),
+		"config":               map[string]any{"kind": "single", "format": "swiss", "swissRounds": 2},
+	}
+	if code := p1.call("POST", "/tournaments", newTournament, nil); code != http.StatusForbidden {
+		t.Errorf("player creating a tournament = %d, want 403", code)
+	}
+	if code := p1.call("GET", "/people", nil, nil); code != http.StatusForbidden {
+		t.Errorf("player listing people = %d, want 403", code)
+	}
+	var people []struct{ ID, Username, Role string }
+	if code := admin.call("GET", "/people", nil, &people); code != http.StatusOK || len(people) == 0 {
+		t.Fatalf("superadmin listing people = %d", code)
 	}
 
 	// Create a 3-player Swiss chess tournament.

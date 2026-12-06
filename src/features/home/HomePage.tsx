@@ -3,6 +3,7 @@ import { Button, Card, SectionTitle } from "../../components/ui.tsx";
 import { FORMAT_INFO } from "../../engine/config.ts";
 import { href, navigate } from "../../state/route.ts";
 import { useResource } from "../../state/resource.ts";
+import { canCreateTournaments } from "../../platform/types.ts";
 import { getApi, useSports, useUser } from "../../state/session.ts";
 import { TournamentCard } from "../tournaments/TournamentCard.tsx";
 
@@ -24,10 +25,12 @@ export default function HomePage() {
           Matchday builds the draw, keeps the score and updates the table for football, basketball, badminton, table tennis, chess, carrom, cricket and any game you invent.
         </p>
         <div className="flex flex-wrap justify-center gap-3 mt-7">
-          <Button size="lg" onClick={() => navigate("/t/new")}>
-            🏆 Create a tournament
-          </Button>
-          <Button size="lg" variant="secondary" onClick={() => navigate("/tournaments")}>
+          {canCreateTournaments(user) && (
+            <Button size="lg" onClick={() => navigate("/t/new")}>
+              🏆 Create a tournament
+            </Button>
+          )}
+          <Button size="lg" variant={canCreateTournaments(user) ? "secondary" : "primary"} onClick={() => navigate("/tournaments")}>
             Browse tournaments
           </Button>
         </div>

@@ -231,3 +231,66 @@ describe("tournament permissions and registration", () => {
     await rejects(users[3].join(t.id, { newEntryName: "smashers" }), "conflict");
   });
 });
+
+describe("roles: who may create tournaments", () => {
+  const input = (clock: { now: number }) => ({
+    name: "Cup",
+    sportId: "chess",
+    description: "",
+    config: defaultConfigFor(sport("chess"), "single"),
+    registrationDeadline: deadline(clock, 24),
+    maxEntries: null,
+  });
+
+  it("makes the first account the superadmin and everyone after a plain user", async () => {
+    const w = world();
+    const boss = await w.make().signUp({ name: "Boss", username: "boss1", dob: "1990-01-01", sports: [] });
+    const other = await w.make().signUp({ name: "Other", username: "other", dob: "1990-01-01", sports: [] });
+    assert.equal(boss.role, "superadmin");
+    assert.equal(other.role, "user");
+  });
+
+  it("lets only admins create; players get 403 but can still read and join", async () => {
+    const w = world();
+    const boss = w.make();
+    await boss.signUp({ name: "Boss", username: "boss1", dob: "1990-01-01", sports: [] });
+    const t = await boss.createTournament(input(w.clock));
+    const player = w.make();
+    await player.signUp({ name: "Pat", username: "patty", dob: "1990-01-01", sports: [] });
+    await rejects(player.createTournament(input(w.clock)), "forbidden");
+    assert.equal((await player.listTournaments()).length, 1);
+    const joined = await player.join(t.id, {});
+    assert.ok(joined.viewer.playerId);
+  });
+
+  it("lets the superadmin grant and revoke admin, and nobody else", async () => {
+    const w = world();
+    const boss = w.make();
+    await boss.signUp({ name: "Boss", username: "boss1", dob: "1990-01-01", sports: [] });
+    const pat = w.make();
+    const patUser = await pat.signUp({ name: "Pat", username: "patty", dob: "1990-01-01", sports: [] });
+    await rejects(pat.listPeople(), "forbidden");
+    await rejects(pat.setRole(patUser.id, "admin"), "forbidden");
+
+    await boss.signIn("boss1", "1990-01-01");
+    assert.equal((await boss.listPeople()).length, 2);
+    assert.equal((await boss.setRole(patUser.id, "admin")).role, "admin");
+    await pat.signIn("patty", "1990-01-01");
+    const made = await pat.createTournament(input(w.clock));
+    assert.ok(made.viewer.isOwner);
+    // An admin can't hand out admin rights.
+    await rejects(pat.setRole(patUser.id, "user"), "forbidden");
+
+    await boss.signIn("boss1", "1990-01-01");
+    assert.equal((await boss.setRole(patUser.id, "user")).role, "user");
+    await pat.signIn("patty", "1990-01-01");
+    await rejects(pat.createTournament(input(w.clock)), "forbidden");
+  });
+
+  it("never lets the superadmin's own role be changed", async () => {
+    const w = world();
+    const boss = w.make();
+    const me = await boss.signUp({ name: "Boss", username: "boss1", dob: "1990-01-01", sports: [] });
+    await rejects(boss.setRole(me.id, "user"), "invalid");
+  });
+});

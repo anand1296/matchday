@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Badge, Button, Card, Choice, Field, Segmented, Stepper, cx } from "../../components/ui.tsx";
 import { FORMAT_INFO, configProblems, defaultConfigFor, describeFormat, describeScoring, describeTeamTie } from "../../engine/config.ts";
 import type { FormatKind, ParticipantKind, RubberKind, SportDef, TournamentConfig } from "../../engine/types.ts";
+import { canCreateTournaments } from "../../platform/types.ts";
 import { formatDateTime, fromLocalInput, toLocalInput } from "../../lib/format.ts";
 import { href, navigate, useRoute } from "../../state/route.ts";
 import { invalidate } from "../../state/resource.ts";
@@ -51,6 +52,17 @@ export function CreateTournamentPage() {
             Sign up
           </a>
         </div>
+      </Card>
+    );
+  }
+
+  if (!canCreateTournaments(user)) {
+    return (
+      <Card className="max-w-md mx-auto text-center">
+        <div className="text-4xl mb-2">👀</div>
+        <h1 className="text-xl font-bold mb-1">Only admins create tournaments</h1>
+        <p className="text-sm text-gray-600 mb-4">You can join any tournament that's open and follow its draw, fixtures and standings. Ask the site admin if you'd like to run one.</p>
+        <a href={href("/tournaments")}>Browse tournaments</a>
       </Card>
     );
   }

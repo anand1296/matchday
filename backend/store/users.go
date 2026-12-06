@@ -10,9 +10,20 @@ import (
 	"github.com/lib/pq"
 )
 
+// Roles. The superadmin runs the site and grants admin; admins (and the superadmin) create tournaments.
+const (
+	RoleUser       = "user"
+	RoleAdmin      = "admin"
+	RoleSuperadmin = "superadmin"
+)
+
+// CanCreateTournaments reports whether the role may create tournaments.
+func CanCreateTournaments(role string) bool { return role == RoleAdmin || role == RoleSuperadmin }
+
 // User is an account. DOB is a YYYY-MM-DD string; Sports is the raw rating list.
 type User struct {
 	ID        string          `json:"id"`
+	Role      string          `json:"role"`
 	Name      string          `json:"name"`
 	Username  string          `json:"username"`
 	DOB       string          `json:"dob"`
@@ -22,12 +33,12 @@ type User struct {
 	Sports    json.RawMessage `json:"sports"`
 }
 
-const userColumns = `u.id, u.username, u.name, to_char(u.dob, 'YYYY-MM-DD'), u.email, u.phone, u.sports, u.created_at`
+const userColumns = `u.id, u.username, u.name, to_char(u.dob, 'YYYY-MM-DD'), u.email, u.phone, u.sports, u.created_at, u.role`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var u User
 	var sports []byte
-	if err := row.Scan(&u.ID, &u.Username, &u.Name, &u.DOB, &u.Email, &u.Phone, &sports, &u.CreatedAt); err != nil {
+	if err := row.Scan(&u.ID, &u.Username, &u.Name, &u.DOB, &u.Email, &u.Phone, &sports, &u.CreatedAt, &u.Role); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -44,13 +55,16 @@ func isUniqueViolation(err error) bool {
 
 // CreateUser inserts an account; a taken username yields ErrConflict.
 func CreateUser(ctx context.Context, q DBTX, u *User) error {
+	if u.Role == "" {
+		u.Role = RoleUser
+	}
 	if u.Sports == nil {
 		u.Sports = json.RawMessage(`[]`)
 	}
 	_, err := q.ExecContext(ctx,
-		`INSERT INTO users (id, username, name, dob, email, phone, sports, created_at)
-		 VALUES ($1, $2, $3, $4::date, $5, $6, $7::jsonb, $8)`,
-		u.ID, u.Username, u.Name, u.DOB, u.Email, u.Phone, []byte(u.Sports), u.CreatedAt)
+		`INSERT INTO users (id, username, name, dob, email, phone, sports, created_at, role)
+		 VALUES ($1, $2, $3, $4::date, $5, $6, $7::jsonb, $8, $9)`,
+		u.ID, u.Username, u.Name, u.DOB, u.Email, u.Phone, []byte(u.Sports), u.CreatedAt, u.Role)
 	if isUniqueViolation(err) {
 		return ErrConflict
 	}
@@ -191,4 +205,49 @@ func DeleteCustomSport(ctx context.Context, q DBTX, id string) error {
 	}
 	_, err := q.ExecContext(ctx, `DELETE FROM custom_sports WHERE id = $1`, id)
 	return err
+}
+
+// SetRole changes a user's role.
+func SetRole(ctx context.Context, q DBTX, id, role string) error {
+	_, err := q.ExecContext(ctx, `UPDATE users SET role = $2 WHERE id = $1`, id, role)
+	return err
+}
+
+// Person is a row of the superadmin's people list.
+type Person struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Username  string    `json:"username"`
+	Role      string    `json:"role"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// ListPeople returns every account, superadmin first, then by sign-up date.
+func ListPeople(ctx context.Context, q DBTX) ([]Person, error) {
+	rows, err := q.QueryContext(ctx, `SELECT id, name, username, role, created_at FROM users
+		ORDER BY (role = 'superadmin') DESC, created_at, id LIMIT 2000`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Person{}
+	for rows.Next() {
+		var p Person
+		if err := rows.Scan(&p.ID, &p.Name, &p.Username, &p.Role, &p.CreatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// PersonByID loads one row for the people list.
+func PersonByID(ctx context.Context, q DBTX, id string) (*Person, error) {
+	var p Person
+	err := q.QueryRowContext(ctx, `SELECT id, name, username, role, created_at FROM users WHERE id = $1`, id).
+		Scan(&p.ID, &p.Name, &p.Username, &p.Role, &p.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return &p, err
 }

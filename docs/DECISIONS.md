@@ -49,3 +49,7 @@ Short records of the choices that shape Matchday, with their trade-offs.
 **Decision.** Routes are `/#/...`.
 
 **Why.** Static hosting, shareable links and no server rewrite rules. A tournament link works from a chat message.
+
+## ADR: Only admins create tournaments
+
+Roles are `user`, `admin`, `superadmin`. Only admins and the superadmin create tournaments; everyone else can join and follow them. The superadmin is the account whose username matches `SUPERADMIN_USERNAME` (promoted on sign-up or sign-in) and cannot be changed through the API. The superadmin grants or revokes admin from the People page (`GET /people`, `PUT /people/{id}/role`). In local demo mode the first account is the superadmin. Per-tournament co-admins are unchanged.

@@ -114,6 +114,9 @@ func (s *Server) createTournament(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
+	if !store.CanCreateTournaments(user.Role) {
+		return newErr(http.StatusForbidden, "forbidden", "Only admins can create tournaments. You can join and follow any tournament.")
+	}
 	var in createTournamentInput
 	if err := decode(w, r, smallBody, &in); err != nil {
 		return err

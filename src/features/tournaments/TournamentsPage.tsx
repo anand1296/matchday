@@ -2,12 +2,14 @@ import { useState } from "react";
 import { Button, EmptyState, Segmented } from "../../components/ui.tsx";
 import { navigate } from "../../state/route.ts";
 import { useResource } from "../../state/resource.ts";
-import { getApi, useSports } from "../../state/session.ts";
+import { canCreateTournaments } from "../../platform/types.ts";
+import { getApi, useSports, useUser } from "../../state/session.ts";
 import { TournamentCard } from "./TournamentCard.tsx";
 
 type Filter = "all" | "open" | "live" | "completed";
 
 export function TournamentsPage() {
+  const user = useUser();
   const tournaments = useResource("tournaments", () => getApi().listTournaments());
   const sports = useSports();
   const [filter, setFilter] = useState<Filter>("all");
@@ -26,7 +28,7 @@ export function TournamentsPage() {
           <h1 className="text-3xl font-extrabold text-slate-800">Tournaments</h1>
           <p className="text-gray-600">Join one, follow the draw and standings, or run your own.</p>
         </div>
-        <Button onClick={() => navigate("/t/new")}>＋ Create a tournament</Button>
+        {canCreateTournaments(user) && <Button onClick={() => navigate("/t/new")}>＋ Create a tournament</Button>}
       </div>
       <div className="flex flex-wrap items-center gap-3 mb-5">
         <Segmented

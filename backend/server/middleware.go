@@ -118,6 +118,12 @@ func (s *Server) session(next http.Handler) http.Handler {
 			user, err := store.UserBySession(r.Context(), s.store.DB(), auth.Hash(token))
 			switch {
 			case err == nil:
+				// The configured superadmin is promoted even if their account predates the setting.
+				if s.isSuperadmin(user.Username) && user.Role != store.RoleSuperadmin {
+					if err := store.SetRole(r.Context(), s.store.DB(), user.ID, store.RoleSuperadmin); err == nil {
+						user.Role = store.RoleSuperadmin
+					}
+				}
 				r = r.WithContext(context.WithValue(r.Context(), userKey, user))
 			case err != store.ErrNotFound:
 				slog.Error("load session", "err", err)

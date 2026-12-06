@@ -12,6 +12,8 @@ import {
   type DrawInput,
   type JoinOptions,
   type MatchPatch,
+  type PersonSummary,
+  canCreateTournaments,
   type RosterInput,
   type SignUpInput,
   type TournamentSummary,
@@ -35,7 +37,14 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
   const read = (): Db => {
     try {
       const raw = storage.getItem(KEY);
-      if (raw) return JSON.parse(raw) as Db;
+      if (raw) {
+        const db = JSON.parse(raw) as Db;
+        // Data saved before roles existed: the first account becomes the superadmin.
+        if (db.users.some((u) => !u.role)) {
+          db.users = db.users.map((u, i) => (u.role ? u : { ...u, role: i === 0 ? "superadmin" : "user" }));
+        }
+        return db;
+      }
     } catch {
       /* fall through to an empty database */
     }
@@ -49,6 +58,7 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
     if (!user) throw new ApiError("Please sign in first.", "signed_out", 401);
     return user;
   };
+  const person = (u: User): PersonSummary => ({ id: u.id, name: u.name, username: u.username, role: u.role, createdAt: u.createdAt });
   const find = (db: Db, id: string): TournamentDoc => {
     const t = db.tournaments.find((x) => x.id === id);
     if (!t) throw new ApiError("Tournament not found.", "not_found", 404);
@@ -99,7 +109,9 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
       const sports = validateSports(input.sports, allSports(db)).map((s) =>
         normaliseRating(allSports(db).find((x) => x.id === s.sportId)!, s),
       );
-      const user: User = { id: uid("u"), ...id, createdAt: new Date(now()).toISOString(), sports };
+      // Demo mode has no site owner, so whoever creates the first account is the superadmin.
+      const role = db.users.some((u) => u.role === "superadmin") ? "user" : "superadmin";
+      const user: User = { id: uid("u"), role, ...id, createdAt: new Date(now()).toISOString(), sports };
       db.users.push(user);
       db.sessionUserId = user.id;
       write(db);
@@ -119,6 +131,27 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
       const db = read();
       db.sessionUserId = null;
       write(db);
+    },
+
+    async listPeople() {
+      const db = read();
+      const user = requireUser(db);
+      if (user.role !== "superadmin") throw new ApiError("Only the site admin can do that.", "forbidden", 403);
+      return db.users.map(person);
+    },
+
+    async setRole(userId, role) {
+      const db = read();
+      const user = requireUser(db);
+      if (user.role !== "superadmin") throw new ApiError("Only the site admin can do that.", "forbidden", 403);
+      if (role !== "user" && role !== "admin") throw new ApiError("Unknown role.", "invalid", 400);
+      const target = db.users.find((u) => u.id === userId);
+      if (!target) throw new ApiError("No such person.", "not_found", 404);
+      if (target.role === "superadmin") throw new ApiError("The site admin's role can't be changed.", "invalid", 400);
+      const updated = { ...target, role };
+      db.users = db.users.map((u) => (u.id === userId ? updated : u));
+      write(db);
+      return person(updated);
     },
 
     async updateProfile(patch) {
@@ -218,6 +251,9 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
     async createTournament(input: CreateTournamentInput) {
       const db = read();
       const user = requireUser(db);
+      if (!canCreateTournaments(user)) {
+        throw new ApiError("Only admins can create tournaments. You can join and follow any tournament.", "forbidden", 403);
+      }
       const sport = allSports(db).find((s) => s.id === input.sportId);
       const { name } = validateTournamentInput(input, sport, now());
       const t: TournamentDoc = {

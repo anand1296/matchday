@@ -1,6 +1,7 @@
 import { Badge, Button, Card, SectionTitle } from "../../components/ui.tsx";
 import { FORMAT_INFO, describeScoring } from "../../engine/config.ts";
 import type { SportDef } from "../../engine/types.ts";
+import { canCreateTournaments } from "../../platform/types.ts";
 import { href, navigate } from "../../state/route.ts";
 import { session, useSport, useSports, useUser } from "../../state/session.ts";
 import { toast, toastError } from "../../state/toast.ts";
@@ -87,9 +88,11 @@ export function SportPage({ id }: { id: string }) {
           <h1 className="text-3xl font-extrabold text-slate-800">{sport.name}</h1>
           <p className="text-gray-600">{sport.description}</p>
         </div>
-        <Button size="lg" onClick={() => navigate(`/t/new?sport=${sport.id}`)}>
-          🏆 Create a {sport.name} tournament
-        </Button>
+        {canCreateTournaments(user) && (
+          <Button size="lg" onClick={() => navigate(`/t/new?sport=${sport.id}`)}>
+            🏆 Create a {sport.name} tournament
+          </Button>
+        )}
       </div>
 
       <div className="grid md:grid-cols-2 gap-4">

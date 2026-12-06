@@ -9,8 +9,22 @@ import type {
 } from "../engine/types.ts";
 import type { SportRating } from "../lib/ratings.ts";
 
+/** `superadmin` runs the site and grants `admin`; admins (and the superadmin) create tournaments; everyone else views and joins. */
+export type Role = "user" | "admin" | "superadmin";
+
+export const canCreateTournaments = (user: { role: Role } | null | undefined): boolean => user?.role === "admin" || user?.role === "superadmin";
+
+export interface PersonSummary {
+  id: string;
+  name: string;
+  username: string;
+  role: Role;
+  createdAt: string;
+}
+
 export interface User {
   id: string;
+  role: Role;
   name: string;
   username: string;
   /** YYYY-MM-DD */
@@ -124,6 +138,10 @@ export interface Api {
   updateProfile(patch: { name?: string; email?: string | null; phone?: string | null }): Promise<User>;
   saveSports(sports: SportRating[]): Promise<User>;
   deleteAccount(): Promise<void>;
+
+  /** Superadmin only: everyone with an account, and who may create tournaments. */
+  listPeople(): Promise<PersonSummary[]>;
+  setRole(userId: string, role: "user" | "admin"): Promise<PersonSummary>;
 
   createSport(input: CustomSportInput): Promise<SportDef>;
   deleteSport(id: string): Promise<void>;

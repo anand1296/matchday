@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { ErrorBoundary } from "../components/ErrorBoundary.tsx";
 import { Spinner, Toasts, cx } from "../components/ui.tsx";
+import { PeoplePage } from "../features/admin/PeoplePage.tsx";
 import BalancerPage from "../features/balancer/BalancerPage.tsx";
 import HomePage from "../features/home/HomePage.tsx";
 import { ProfilePage } from "../features/account/ProfilePage.tsx";
@@ -33,7 +34,7 @@ function Header() {
           <span className="text-xl font-extrabold tracking-tight">Matchday</span>
         </a>
         <nav className="flex gap-1 order-3 sm:order-none w-full sm:w-auto overflow-x-auto" aria-label="Main">
-          {NAV.map((n) => (
+          {[...NAV, ...(user?.role === "superadmin" ? [{ to: "/people", label: "People", match: ["people"] }] : [])].map((n) => (
             <a
               key={n.to}
               href={href(n.to)}
@@ -95,6 +96,8 @@ function Routes() {
       return b ? <TournamentPage id={b} tab={c} /> : <TournamentsPage />;
     case "balancer":
       return <BalancerPage />;
+    case "people":
+      return <PeoplePage />;
     default:
       return (
         <div className="text-center py-20">
