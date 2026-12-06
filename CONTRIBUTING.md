@@ -35,3 +35,7 @@ Small, focused branches (`feature/…`, `fix/…`). Fill in the PR template: wha
 ## Style
 
 TypeScript strict, no `any`, explicit `.ts` import extensions. Go: `gofmt`, standard library first, errors wrapped with context, no logging of request bodies or query strings (dates of birth live there).
+
+## Protecting `main`
+
+`.github/branch-protection.json` holds the settings used for `main` (pull request required, the three CI checks must pass, no force-push or deletion, applies to admins too). To (re)apply: `gh api -X PUT repos/anand1296/matchday/branches/main/protection --input .github/branch-protection.json`.

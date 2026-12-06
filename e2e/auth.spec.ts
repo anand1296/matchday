@@ -5,8 +5,16 @@ test("sign-in needs the password; a date of birth is not enough; passwords can b
   await signUp(page, "Wen Walker", "wen_auth");
   await signOut(page);
 
-  // Wrong password: refused.
+  // The sign-in page has a short pitch, and the password can be revealed.
   await page.goto("/#/signin");
+  await expect(page.getByTestId("pitch")).toContainText("Matchday");
+  await page.getByLabel("Password", { exact: true }).fill("peek-a-boo-1");
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Hide password" }).click();
+
+  // Wrong password: refused.
   await page.getByLabel("Username").fill("wen_auth");
   await page.getByLabel("Password", { exact: true }).fill("not the password");
   await page.locator("form").getByRole("button", { name: /Sign in/ }).click();
