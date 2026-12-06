@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" ");
 export { cx };
@@ -283,6 +283,25 @@ export function Toasts({ items, onDismiss }: { items: { id: number; kind: string
           </motion.div>
         ))}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/** A password box with a Show/Hide toggle, so people can check what they typed. */
+export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <input {...props} type={shown ? "text" : "password"} className={cx("pr-16", props.className)} />
+      <button
+        type="button"
+        onClick={() => setShown((s) => !s)}
+        aria-label={shown ? "Hide password" : "Show password"}
+        aria-pressed={shown}
+        className="absolute inset-y-0 right-1 my-1 px-3 rounded-lg text-xs font-medium text-indigo-600 hover:bg-indigo-50"
+      >
+        {shown ? "Hide" : "Show"}
+      </button>
     </div>
   );
 }

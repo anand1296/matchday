@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Button, Card, Field, Stepper } from "../../components/ui.tsx";
+import { Button, Card, Field, PasswordInput, Stepper } from "../../components/ui.tsx";
 import { ratingProblem, type SportRating } from "../../lib/ratings.ts";
 import { ApiError } from "../../platform/types.ts";
 import { USERNAME_RE, dobProblem, normaliseUsername, passwordProblem } from "../../platform/validate.ts";
@@ -92,9 +92,8 @@ export function SignUpPage() {
             />
           </Field>
           <Field label="Password" htmlFor="password" hint="At least 8 characters. A few random words is a good one." error={errors.password?.message}>
-            <input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="new-password"
               {...register("password", { validate: (v) => passwordProblem(v, getValues("username")) ?? true })}
             />
@@ -183,16 +182,18 @@ export function SignInPage() {
   return (
     <div className="max-w-md mx-auto">
       <h1 className="text-3xl font-extrabold text-slate-800 mb-1">Welcome back</h1>
-      <p className="text-gray-600 mb-5">Sign in with your username and password.</p>
+      <p className="text-gray-600 mb-2">Sign in with your username and password.</p>
+      <p className="text-sm text-gray-700 bg-indigo-50 rounded-xl px-4 py-3 mb-5" data-testid="pitch">
+        🏆 <strong>Matchday</strong> turns "we should play sometime" into fixtures, brackets and bragging rights. Cricket, chess, table tennis, carrom or a game you just invented: we draw the schedule, keep the score and settle who buys the chai.
+      </p>
       <Card>
         <form onSubmit={handleSubmit(submit)} noValidate>
           <Field label="Username" htmlFor="si-username" error={errors.username?.message}>
-            <input id="si-username" autoComplete="username" autoCapitalize="none" {...register("username", { required: "Enter your username" })} />
+            <input id="si-username" autoComplete="username" autoCapitalize="none" autoFocus {...register("username", { required: "Enter your username" })} />
           </Field>
           <Field label={legacy ? "Choose a password" : "Password"} htmlFor="si-password" hint={legacy ? "At least 8 characters. You'll use it from now on." : undefined} error={errors.password?.message}>
-            <input
+            <PasswordInput
               id="si-password"
-              type="password"
               autoComplete={legacy ? "new-password" : "current-password"}
               {...register("password", { required: "Enter your password" })}
             />
@@ -211,7 +212,8 @@ export function SignInPage() {
           </Button>
         </form>
       </Card>
-      <p className="text-sm text-gray-600 text-center mt-5">
+      <p className="text-sm text-gray-500 text-center mt-4">Forgot your password? Ask the site admin to reset it for you.</p>
+      <p className="text-sm text-gray-600 text-center mt-2">
         New here? <a href={href("/signup")}>Create an account</a>
       </p>
     </div>

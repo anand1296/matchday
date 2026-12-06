@@ -140,3 +140,7 @@ Required to register: **name, username, password, date of birth.** Optional: ema
 ## Roles
 
 Only the site admin (`SUPERADMIN_USERNAME`) and admins can create tournaments; everyone else can join and view. The site admin manages people from the **People** page: add a person, reset anyone's password (including their own), rename a username, grant or revoke admin, or delete an account. A "Site admin" or "Admin" badge next to your name in the header shows your role. If the server can't be reached, the app now says so and offers a retry instead of quietly switching to browser-only demo mode.
+
+## License
+
+[MIT](LICENSE) © 2026 Anand

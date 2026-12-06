@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Button, Card, Field, Modal, SectionTitle } from "../../components/ui.tsx";
+import { Button, Card, Field, Modal, PasswordInput, SectionTitle } from "../../components/ui.tsx";
 import { formatDate } from "../../lib/format.ts";
 import { type SportRating } from "../../lib/ratings.ts";
 import { href, navigate } from "../../state/route.ts";
@@ -33,10 +33,10 @@ function ChangePasswordCard({ username }: { username: string }) {
         })}
       >
         <Field label="Current password" htmlFor="pw-current" error={errors.current?.message}>
-          <input id="pw-current" type="password" autoComplete="current-password" {...register("current", { required: "Enter your current password" })} />
+          <PasswordInput id="pw-current" autoComplete="current-password" {...register("current", { required: "Enter your current password" })} />
         </Field>
         <Field label="New password" htmlFor="pw-new" hint="At least 8 characters." error={errors.next?.message}>
-          <input id="pw-new" type="password" autoComplete="new-password" {...register("next", { validate: (v) => passwordProblem(v, username) ?? true })} />
+          <PasswordInput id="pw-new" autoComplete="new-password" {...register("next", { validate: (v) => passwordProblem(v, username) ?? true })} />
         </Field>
         <Button type="submit" disabled={isSubmitting}>
           Change password
