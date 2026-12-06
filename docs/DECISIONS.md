@@ -1,0 +1,51 @@
+# Decisions
+
+Short records of the choices that shape Matchday, with their trade-offs.
+
+## ADR 1: The TypeScript engine is authoritative; the server persists
+
+**Decision.** Draw generation, scoring and standings are implemented once, in TypeScript. The browser computes them; the Go server stores the results, authorises writers, enforces deadlines and rejects stale writes with a revision check.
+
+**Why.** Tournament rules are the part most likely to have bugs and to change. Keeping one implementation, with a fast Node test suite, beats two implementations that must agree. It also makes the UI instant and lets the app run with no server at all.
+
+**Trade-off.** The server trusts organisers to submit well-formed fixtures. Organisers are the only writers, so the worst case is an organiser corrupting their own tournament. The server still validates ids, sizes, statuses and relationships. If tournaments ever become competitive or monetised, port the engine to Go or run it server-side before accepting results.
+
+## ADR 2: Local mode mirrors the server
+
+**Decision.** `localApi.ts` implements the whole `Api` against `localStorage`, enforcing the same permissions, deadlines, capacity and revision rules as the server.
+
+**Why.** It gives a working demo with no backend, lets Playwright run the real UI fast and deterministically, and gives the Go server an executable specification (`tests/localApi.test.ts`).
+
+**Trade-off.** Local mode is one browser: "other people" are other accounts in the same browser. The app labels it "Demo mode".
+
+## ADR 3: Username + date of birth sign-in
+
+**Decision.** People register with name, username and date of birth, and sign in with username + date of birth. No password, no email required.
+
+**Why.** It satisfies the brief (minimal data, nothing collected for other purposes, email and phone optional) and keeps sign-in effortless for a club night.
+
+**Trade-off, stated plainly.** A date of birth is not a secret. Anyone who knows a person's username and birthday can sign in as them. Mitigations: sign-in is throttled per address and per username, session tokens are random and stored hashed, the session cookie is HttpOnly/SameSite (and `__Host-` over HTTPS), and for an ordinary player the worst an impostor can do is change their ratings, withdraw them from an open tournament or delete the account. For an organiser it is more: they could edit or delete that person's tournaments. Organiser accounts are therefore the weak point, so **if Matchday is used for anything higher-stakes, add a second factor (an optional password or passkey) for organisers.** The schema doesn't prevent it.
+
+## ADR 4: One catalog file, shared
+
+**Decision.** `catalog/sports.json` describes every built-in sport; the web app imports it and Go embeds it.
+
+**Why.** Rating skills, specializations, formats and team sizes must agree on both sides. Custom sports are stored as full JSON definitions and are rendered by the browser.
+
+## ADR 5: Matches are stored as documents
+
+**Decision.** `matches.data` holds the engine's whole match object (with scores, rubbers, lineups) in `jsonb`, next to indexed `stage/round/idx/status` columns.
+
+**Why.** Match shapes differ per sport and evolve (rubbers, boards, walkovers). Normalising them would mean a migration every time the engine learns something. Players and entries, which have stable shapes and real relationships (a player is in at most one team), *are* normalised.
+
+## ADR 6: Optimistic concurrency with a per-tournament revision
+
+**Decision.** Every write bumps `tournaments.revision`. Score updates must send the revision they saw; a mismatch returns `409 conflict` and the UI reloads the latest.
+
+**Why.** Two co-organisers can score at the same time. Last-write-wins would silently drop a result. Row locks serialise writers; the revision tells the loser what happened.
+
+## ADR 7: Hash routing
+
+**Decision.** Routes are `/#/...`.
+
+**Why.** Static hosting, shareable links and no server rewrite rules. A tournament link works from a chat message.

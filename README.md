@@ -1,184 +1,138 @@
-# ⚖️ Team Balancer
+# 🏟️ Matchday
 
-**Team Balancer** is a modern, responsive web application built with **React + TypeScript + Tailwind CSS + Vite**.  
-It helps you **create balanced teams** automatically based on player importance scores, with full local persistence, animations, and a clean, accessible UI.
+**Run the whole tournament. Settle every tie.**
 
----
+Matchday builds the draw, keeps the score and updates the table for **football, basketball, table tennis, badminton, chess, carrom, cricket** and any game you invent. Leagues, knockouts, groups + knockout and Swiss are all built in, with seeding, Davis Cup style team ties and four-board chess team matches.
 
-## ✨ Overview
+It grew out of **Team Balancer**, which is still here: the original team balancer lives at `#/balancer` and its algorithm now powers the "auto-balance" button on a tournament's roster.
 
-Tired of arguments over who should be on which team?  
-Team Balancer makes it easy to add players, assign each one a skill or importance score (out of 10), and automatically generate **well-balanced teams** using an intelligent distribution algorithm.
-
-Built with a strong focus on **usability**, **aesthetic design**, and **developer experience**, this app demonstrates a production-grade React setup — including dark mode, responsive layouts, and persistent state.
+> **Try it without a backend.** With no server running, Matchday falls back to *local mode*: everything is stored in your browser (and enforces the same rules as the real server). Run `npm install && npm run dev` and you have a working app.
 
 ---
 
-## 🧠 Features
+## ✨ Features
 
-### 🧩 Core Functionality
-- ➕ **Add Players** — Enter each player's name and optional importance score (1–10).  
-- 🧾 **Player List** — View all players with inline **edit** and **delete** options.  
-- 🎯 **Generate Teams** — Automatically distribute players evenly across N teams based on their scores, keeping team totals balanced.
-- ⚖️ **Balance Indicator** — Displays how evenly matched the generated teams are (percentage-based).
-- 🧹 **Clear All** — Reset everything with one click.
+### Tournaments
+- **Seven built-in games**, each with its own rules, scoring and sensible defaults, plus **custom games** you define yourself (name, emoji, who plays, formats, scoring, rules).
+- **Four formats**, mix and match per game:
+  | Format | What it does |
+  |---|---|
+  | **League** | Everyone plays everyone (1 to 4 legs). Odd fields get byes. After it ends you choose: *table leader wins*, *one more round*, or *advance to knockouts* (top 2 / 4 / 8 → final / semi-finals / quarter-finals). |
+  | **Knockout** | Single elimination with byes for non-powers of two, optional third-place match, and seeded brackets so the strongest meet late. |
+  | **Groups + knockout** | Snake-drawn groups, round robin inside each, then cross-seeded knockouts (group winners meet runners-up; same-group clashes are avoided). |
+  | **Swiss** | The chess standard. Configurable rounds, pairs by score, never repeats an opponent, gives the bye to someone who hasn't had one, balances colours, ranks ties by Buchholz. |
+- **Seeding** (optional): none (random draw), by self-rating, or manual.
+- **Singles, doubles or teams**, with team size limits per game.
+- **Team ties**
+  - *Rubbers* (table tennis, badminton, carrom): a Davis Cup style set of singles and doubles matches, up to 5, customizable (`4 singles + 1 doubles`, `2 + 1`, `3 + 2`…). First to a majority wins; remaining rubbers are optional dead rubbers.
+  - *Boards* (chess): four boards, **colours alternate down the line** like the Olympiad and World Cup (White on board 1 means Black on board 2…). Board points decide the match; match points are 2 / 1 / 0.
+- **Scores that fit the game**: goals/points, best-of-N games with real validation (win by 2, caps, deuce), or chess results (1-0, ½-½, 0-1). Walkovers and forfeits are supported, and knockout ties require a recorded tiebreak winner.
+- **Easy progress updates**: tap a match, enter the score, save. Standings, brackets and "what's next" actions update instantly. Results can be corrected or cleared, and later rounds are protected from edits that would break them.
 
----
+### People
+- **Join and withdraw before a deadline.** Players self-register; the organiser can add guests, edit, move, rename teams, auto-balance and remove anyone.
+- **Organisers** (the creator plus co-organisers) are the only ones who change scores. Everyone else gets a read-only view of rules, draw, fixtures and standings, with their own matches highlighted.
+- **Registration** needs three things: **name, username and date of birth**. Email and phone are optional. Nothing else is collected and nothing is used for anything other than running tournaments.
+- **Per-sport self-ratings** (1 to 10) that feed seeding and team balancing. Cricket adds a **specialization** (batsman, bowler, all-rounder, wicket-keeper) and **per-skill ratings** (batting, bowling).
+- **Sign in with username + date of birth**: no password to forget. See [the trade-off](docs/DECISIONS.md#adr-3-username--date-of-birth-sign-in).
 
-### 🌓 UI & Experience
-- 💾 **Persistent Storage** — Data is saved automatically using `localStorage` (players, teams, and preferences).
-- 🌗 **Dark Mode Toggle** — Beautiful light/dark themes with smooth transitions and system preference detection.
-- 🪄 **Animated Interactions** — Uses `framer-motion` for subtle fade, slide, and scale animations across UI components.
-- 📱 **Responsive Design** — Optimized for mobile, tablet, and desktop.  
-  - Key elements are always visible above the fold.  
-  - Layout automatically adapts from centered view to two-column layout when teams are generated.
-- 💬 **Validation & UX**  
-  - “Add Player” disabled until a valid name is entered.  
-  - Minimum 2 teams and at least 4 players required to generate teams.  
-  - Clear hints guide the user (e.g., *“Add at least 4 players to generate teams.”*).
-
----
-
-### 🛠️ Technical Highlights
-- ⚙️ **Framework:** React 18 + Vite (TypeScript)
-- 💅 **Styling:** Tailwind CSS (v4 via `@tailwindcss/vite`)
-- ⚡ **Forms:** React Hook Form — lightweight, type-safe form handling.
-- 🎨 **Animations:** Framer Motion — used for list transitions and theme toggle effects.
-- 🌓 **Icons:** Lucide React — lightweight, consistent icon system.
-- 🗃️ **Persistence:** Custom `useLocalStorage` hook for data saving and retrieval.
-- 🧮 **Algorithm:** Greedy balancing algorithm — distributes players by assigning the next strongest player to the team with the lowest total score.
+### Experience
+Responsive, keyboard-friendly, with Escape-to-close dialogs, live score validation, shareable hash URLs (`/#/t/k3m9xq`) and a refresh button for spectators.
 
 ---
 
-## 🚀 Getting Started
+## 🧱 Tech architecture
 
-### 1. Clone the repository
-```bash
-git clone https://github.com/yourusername/team-balancer.git
-cd team-balancer
+```
+┌────────────────────────── Browser (React 19 + TypeScript + Vite + Tailwind v4) ──────────────────────────┐
+│  features/*  UI: wizard, tournament page (tabs), scoring dialog, accounts, sports                         │
+│  state/*     tiny stores + React 19 `use()` data cache, hash router                                       │
+│  platform/*  Api interface ──┬── localApi.ts  (localStorage, same rules)   ← demo mode / tests           │
+│                              └── httpApi.ts   (fetch → /api)               ← real server                  │
+│  engine/*    PURE TypeScript: draws, scoring, standings, Swiss, brackets, lifecycle (no React, no DOM)   │
+│  catalog/sports.json   one file describing every built-in game ─────────────┐                             │
+└─────────────────────────────────────────────────────────────────────────────│─────────────────────────────┘
+                                                                              │ go:embed
+┌──────────────── Go API (Vercel serverless function, or a plain binary / Docker) ───────────────┐           │
+│  net/http ServeMux · middleware: recover → headers → access log → CSRF → session               │ ◄─────────┘
+│  auth: hashed session tokens (SHA-256), __Host- cookie, per-address and per-user rate limits   │
+│  rules: permissions, deadlines, capacity, optimistic revisions (409 on conflict)               │
+└───────────────────────────────────────────────┬────────────────────────────────────────────────┘
+                                                │ database/sql + lib/pq
+                                     PostgreSQL (Neon in production)
+              users · sessions · custom_sports · tournaments · tournament_admins · players · entries · entry_players · matches
 ```
 
-### 2. Install dependencies
+**The key idea:** the tournament engine is written once, in TypeScript, and is authoritative. The browser computes draws and results; the server stores them, authorises who may write, enforces deadlines and detects concurrent edits (every tournament has a `revision`; a stale write gets `409 conflict`). That keeps game logic in one tested place, makes the UI instant, and lets local mode and the real server share a contract. See [docs/DECISIONS.md](docs/DECISIONS.md).
+
+| Layer | Choice |
+|---|---|
+| UI | React 19, TypeScript (strict), Tailwind CSS v4, framer-motion, react-hook-form |
+| Domain engine | Plain TypeScript modules in `src/engine`, tested with Node's built-in runner |
+| API | Go 1.24, standard library router, `database/sql` + `lib/pq` |
+| Database | PostgreSQL 16 (Neon in production), embedded SQL migrations under an advisory lock |
+| Hosting | Vercel (static app + Go function), or Docker / `docker compose` |
+| Tests | Node test runner (engines + local API), Go tests (unit + Postgres integration), Playwright (both use cases in a real browser) |
+| CI | GitHub Actions: web, Go + Postgres service, end-to-end |
+
+More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/SPEC.md](docs/SPEC.md) (API and rules) · [docs/DECISIONS.md](docs/DECISIONS.md).
+
+---
+
+## 🚀 Getting started
+
+**Just the app (local mode):**
 ```bash
 npm install
+npm run dev          # http://localhost:5173, data stays in your browser
 ```
 
-### 3. Run locally
+**With the real backend (Go + Postgres):**
 ```bash
-npm run dev
+docker compose up --build        # app + Postgres on http://localhost:8080
+# or, using your own Postgres:
+cp .env.example .env             # set DATABASE_URL
+go mod tidy                      # first time only: writes go.sum
+npm run build:web                # the API serves ./dist when it exists
+npm run dev:api                  # app + API on http://localhost:8080
 ```
-Visit [http://localhost:5173](http://localhost:5173) in your browser.
+The web app probes `/api/health` on start; if a Matchday server answers it uses it, otherwise it runs in local mode.
+
+**Deploy to Vercel:** import the repo, set `DATABASE_URL` (a Neon connection string) in the project settings, and push to `main`. `vercel.json` rewrites `/api/*` to the Go function and sets the security headers.
+
+### Commands
+| Command | What it does |
+|---|---|
+| `npm run dev` | Vite dev server |
+| `npm run check` | typecheck + lint + engine tests |
+| `npm test` | engine and local-API tests (Node 22+) |
+| `npm run test:e2e` | Playwright: both use cases in Chromium |
+| `npm run test:go` | Go tests (set `TEST_DATABASE_URL` for the Postgres integration tests) |
+| `npm run build:web` | production web build into `dist/` |
 
 ---
 
-## 🧱 Project Structure
+## ✅ The two headline use cases (covered by `e2e/`)
+
+1. **Table tennis team event**: create it, choose *Teams* and a Davis Cup style tie (e.g. 2 singles + 1 doubles), pick knockout or league, set a deadline; players join before it closes while the organiser adds, edits and removes players; the organiser enters scores, players only watch rules, draw and standings.
+2. **Chess**: individual or team (4 boards, alternating colours), Swiss by default with a configurable round count; players join and withdraw before the deadline; the organiser enters results; players follow pairings and standings.
+
+---
+
+## 📁 Project layout
 
 ```
-src/
- ├── components/
- │   ├── BalanceIndicator.tsx
- │   ├── PlayerForm.tsx
- │   ├── PlayerList.tsx
- │   ├── TeamCard.tsx
- │   ├── TeamGrid.tsx
- │   └── ThemeToggle.tsx
- ├── hooks/
- │   ├── useLocalStorage.ts
- │   ├── useTeamBalancer.ts
- │   └── useTheme.ts
- ├── types/
- │   └── index.ts
- ├── App.tsx
- ├── main.tsx
- └── index.css
+catalog/sports.json        every built-in game (single source for web and Go)
+src/engine/                pure tournament logic
+src/platform/              Api interface, local + HTTP implementations
+src/features/              screens (tournaments, account, sports, home, balancer)
+backend/{store,server,auth}   Go persistence, HTTP API, tokens
+api/index.go               Vercel entry point
+cmd/server/main.go         standalone server
+e2e/                       Playwright specs
+docs/                      SPEC, ARCHITECTURE, DECISIONS
 ```
 
----
+## 🔐 Privacy
 
-## 🎨 UI/UX Flow
-
-| Screen | Description |
-|--------|--------------|
-| **Home / Input View** | Centered layout showing player list, player form, team count, and buttons. |
-| **Teams Generated** | Responsive two-column layout — controls on left, teams on right. |
-| **Dark Mode** | Activated via floating toggle (top-right). All components adapt to theme colors. |
-| **Animations** | Subtle slide-in and fade effects on lists, modals, and toggles. |
-
----
-
-## 🧠 Algorithm Explanation
-
-The team balancing uses a **greedy distribution algorithm**:
-1. Sort players by score (descending).
-2. Initialize N empty teams.
-3. Iteratively assign the next highest player to the team with the **lowest current total score**.
-4. This keeps team totals as close as possible (within ~10–15% difference).
-
-This approach is efficient (O(N log N)) and provides visually fair team groupings.
-
----
-
-## 💡 Design Principles
-
-- **Clarity first:** Key controls always visible, never hidden behind scroll.  
-- **Frictionless UX:** Inline validation, disabled states, visual feedback.  
-- **Delightful microinteractions:** Motion and transitions subtly reinforce feedback.  
-- **Dark-mode native:** Both palettes are balanced and easy on the eyes.  
-
----
-
-## 🧪 Testing Checklist
-
-- [ ] Add players (name required, score optional)
-- [ ] Edit and delete players inline
-- [ ] Verify “Generate Teams” only works with ≥4 players
-- [ ] Check 2-team minimum constraint
-- [ ] Test light/dark mode toggle
-- [ ] Confirm localStorage persistence after refresh
-- [ ] Responsive test (mobile, tablet, desktop)
-- [ ] Smooth animations (player list, teams, toggle)
-
----
-
-## 🌍 Deployment
-
-You can easily deploy this app using **Vercel** or **Netlify**.
-
-### **Vercel:**
-1. Push your code to GitHub.  
-2. Go to [vercel.com](https://vercel.com).  
-3. Import the repository → Click “Deploy”.
-
-Your app will be live within seconds (e.g., `https://team-balancer.vercel.app`).
-
----
-
-## 🔮 Future Enhancements
-
-- ✅ Confirmation popups for deletions  
-- ✅ Toast notifications for edits and updates  
-- 🌍 PWA support (installable on mobile/desktop)  
-- 📱 App Store / Play Store publishing (via TWA / Capacitor)
-- 🧭 Player skill randomizer or CSV import/export  
-- 🧑‍🤝‍🧑 Team name generator (fun random names like *The Debuggers*, *Syntax Squad*, etc.)  
-
----
-
-## 💚 Credits
-
-Built with ❤️ by [Your Name]  
-Made possible by:  
-- [React](https://reactjs.org/)  
-- [Vite](https://vitejs.dev/)  
-- [Tailwind CSS](https://tailwindcss.com/)  
-- [Framer Motion](https://www.framer.com/motion/)  
-- [React Hook Form](https://react-hook-form.com/)  
-
----
-
-## 📜 License
-
-This project is licensed under the **MIT License**.  
-You’re free to use, modify, and distribute this project for personal or commercial purposes — just give credit where it’s due. 😄
-
----
+Required to register: **name, username, date of birth.** Optional: email, phone. Used only to sign you in and to let organisers see who is playing. No analytics, no tracking, no ads, no third-party scripts. You can delete your account at any time from your profile.

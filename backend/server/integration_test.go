@@ -1,0 +1,195 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+// These tests run the real server against a real Postgres. They are skipped unless
+// TEST_DATABASE_URL points at a scratch database (CI provides one; locally see docs/CONTRIBUTING.md).
+
+type client struct {
+	t    *testing.T
+	base string
+	http *http.Client
+}
+
+func newClient(t *testing.T, base string) *client {
+	jar, _ := cookiejar.New(nil)
+	return &client{t: t, base: base, http: &http.Client{Jar: jar}}
+}
+
+func (c *client) call(method, path string, body any, out any) int {
+	c.t.Helper()
+	var payload string
+	if body != nil {
+		b, _ := json.Marshal(body)
+		payload = string(b)
+	}
+	req, _ := http.NewRequest(method, c.base+"/api"+path, strings.NewReader(payload))
+	req.Header.Set(csrfHeader, "1")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if out != nil && res.StatusCode != http.StatusNoContent {
+		if err := json.NewDecoder(res.Body).Decode(out); err != nil {
+			c.t.Fatalf("decode %s %s: %v", method, path, err)
+		}
+	}
+	return res.StatusCode
+}
+
+func integrationServer(t *testing.T) *httptest.Server {
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	srv, err := Build(context.Background(), Config{DatabaseURL: url, AutoMigrate: true, LoginPerHour: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = srv.Close() })
+	return httptest.NewServer(srv.Handler())
+}
+
+type tv struct {
+	ID       string `json:"id"`
+	Status   string `json:"status"`
+	Revision int    `json:"revision"`
+	Viewer   struct {
+		IsAdmin  bool    `json:"isAdmin"`
+		PlayerID *string `json:"playerId"`
+	} `json:"viewer"`
+	Players []struct {
+		ID string `json:"id"`
+	} `json:"players"`
+	Entries []struct {
+		ID        string   `json:"id"`
+		PlayerIDs []string `json:"playerIds"`
+	} `json:"entries"`
+	Matches []json.RawMessage `json:"matches"`
+}
+
+func signUp(t *testing.T, c *client, username string) {
+	t.Helper()
+	code := c.call("POST", "/auth/signup", map[string]any{
+		"name": strings.ToUpper(username[:1]) + username[1:], "username": username, "dob": "1996-12-25",
+		"sports": []map[string]any{{"sportId": "chess", "rating": 6}},
+	}, nil)
+	if code != http.StatusCreated {
+		t.Fatalf("signup %s = %d", username, code)
+	}
+}
+
+func TestTournamentLifecycle(t *testing.T) {
+	ts := integrationServer(t)
+	defer ts.Close()
+	suffix := strings.ToLower(time.Now().Format("150405"))
+	admin, p1, p2, p3 := newClient(t, ts.URL), newClient(t, ts.URL), newClient(t, ts.URL), newClient(t, ts.URL)
+	signUp(t, admin, "org"+suffix)
+	for i, c := range []*client{p1, p2, p3} {
+		signUp(t, c, "plr"+string(rune('a'+i))+suffix)
+	}
+
+	// Duplicate usernames and wrong sign-ins are refused.
+	if code := newClient(t, ts.URL).call("POST", "/auth/signup", map[string]any{"name": "X", "username": "org" + suffix, "dob": "1990-01-01", "sports": []any{}}, nil); code != http.StatusConflict {
+		t.Errorf("duplicate username = %d", code)
+	}
+	if code := newClient(t, ts.URL).call("POST", "/auth/login", map[string]any{"username": "org" + suffix, "dob": "1990-01-01"}, nil); code != http.StatusUnauthorized {
+		t.Errorf("wrong dob = %d", code)
+	}
+
+	// Create a 3-player Swiss chess tournament.
+	var created tv
+	code := admin.call("POST", "/tournaments", map[string]any{
+		"name": "Integration Open", "sportId": "chess", "description": "", "maxEntries": nil,
+		"registrationDeadline": time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339),
+		"config":               map[string]any{"kind": "single", "format": "swiss", "swissRounds": 2},
+	}, &created)
+	if code != http.StatusCreated || !created.Viewer.IsAdmin {
+		t.Fatalf("create = %d %+v", code, created)
+	}
+	path := "/tournaments/" + created.ID
+
+	// Players join; withdrawing and rejoining works; only admins may change the roster.
+	for _, c := range []*client{p1, p2, p3} {
+		var v tv
+		if code := c.call("POST", path+"/join", map[string]any{}, &v); code != http.StatusOK || v.Viewer.PlayerID == nil {
+			t.Fatalf("join = %d", code)
+		}
+	}
+	if code := p1.call("POST", path+"/join", map[string]any{}, nil); code != http.StatusConflict {
+		t.Errorf("double join = %d", code)
+	}
+	if code := p3.call("DELETE", path+"/join", nil, nil); code != http.StatusOK {
+		t.Errorf("withdraw = %d", code)
+	}
+	if code := p3.call("POST", path+"/join", map[string]any{}, nil); code != http.StatusOK {
+		t.Errorf("rejoin = %d", code)
+	}
+	if code := p1.call("POST", path+"/draw", map[string]any{"entries": []any{}, "matches": []any{}}, nil); code != http.StatusForbidden && code != http.StatusBadRequest {
+		t.Errorf("player drawing = %d", code)
+	}
+
+	var view tv
+	admin.call("GET", path, nil, &view)
+	if len(view.Entries) != 3 || len(view.Players) != 3 {
+		t.Fatalf("roster = %d entries, %d players", len(view.Entries), len(view.Players))
+	}
+
+	// The organiser draws: three fixtures that mention the entries.
+	entries := make([]map[string]any, 0, 3)
+	for i, e := range view.Entries {
+		entries = append(entries, map[string]any{"id": e.ID, "name": "Entry", "playerIds": e.PlayerIDs, "seed": i + 1, "group": nil})
+	}
+	matches := []map[string]any{
+		{"id": "swiss-r1-m0", "stage": "swiss", "round": 1, "index": 0, "status": "scheduled", "a": view.Entries[0].ID, "b": view.Entries[1].ID},
+		{"id": "swiss-r1-m1", "stage": "swiss", "round": 1, "index": 1, "status": "scheduled", "a": view.Entries[2].ID, "b": nil, "bye": true},
+	}
+	if code := admin.call("POST", path+"/draw", map[string]any{"entries": entries, "matches": matches}, &view); code != http.StatusOK || view.Status != "live" {
+		t.Fatalf("draw = %d status=%s", code, view.Status)
+	}
+	if code := admin.call("POST", path+"/draw", map[string]any{"entries": entries, "matches": matches}, nil); code != http.StatusConflict {
+		t.Errorf("second draw = %d", code)
+	}
+	if code := p1.call("POST", path+"/join", map[string]any{}, nil); code != http.StatusConflict {
+		t.Errorf("joining after the draw = %d", code)
+	}
+
+	// Scores: only the admin, and only against the revision they saw.
+	matches[0]["status"], matches[0]["winner"] = "completed", view.Entries[0].ID
+	patch := map[string]any{"upsert": matches[:1], "remove": []string{}, "baseRevision": view.Revision}
+	if code := p1.call("PATCH", path+"/matches", patch, nil); code != http.StatusForbidden {
+		t.Errorf("player scoring = %d", code)
+	}
+	var after tv
+	if code := admin.call("PATCH", path+"/matches", patch, &after); code != http.StatusOK || after.Revision != view.Revision+1 {
+		t.Fatalf("score = %d revision %d→%d", code, view.Revision, after.Revision)
+	}
+	if code := admin.call("PATCH", path+"/matches", patch, nil); code != http.StatusConflict {
+		t.Errorf("stale revision = %d, want 409", code)
+	}
+
+	// Only the creator can delete.
+	if code := p1.call("DELETE", path, nil, nil); code != http.StatusForbidden {
+		t.Errorf("player deleting = %d", code)
+	}
+	if code := admin.call("DELETE", path, nil, nil); code != http.StatusNoContent {
+		t.Errorf("delete = %d", code)
+	}
+	if code := admin.call("GET", path, nil, nil); code != http.StatusNotFound {
+		t.Errorf("after delete = %d", code)
+	}
+}
