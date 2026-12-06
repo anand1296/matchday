@@ -22,7 +22,7 @@ import {
   type User,
 } from "./types.ts";
 import { checkPassword, hashPassword } from "../lib/password.ts";
-import { normaliseUsername, passwordProblem, validateIdentity, validateSports, validateTournamentInput } from "./validate.ts";
+import { USERNAME_RE, normaliseUsername, passwordProblem, validateIdentity, validateSports, validateTournamentInput } from "./validate.ts";
 
 interface Db {
   users: User[];
@@ -59,6 +59,11 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
   const requireUser = (db: Db): User => {
     const user = me(db);
     if (!user) throw new ApiError("Please sign in first.", "signed_out", 401);
+    return user;
+  };
+  const requireSuperadmin = (db: Db): User => {
+    const user = requireUser(db);
+    if (user.role !== "superadmin") throw new ApiError("Only the site admin can do that.", "forbidden", 403);
     return user;
   };
   const person = (u: User): PersonSummary => ({ id: u.id, name: u.name, username: u.username, role: u.role, createdAt: u.createdAt });
@@ -187,6 +192,65 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
       db.users = db.users.map((u) => (u.id === userId ? updated : u));
       write(db);
       return person(updated);
+    },
+
+    async createPerson(input) {
+      const db = read();
+      requireSuperadmin(db);
+      const id = validateIdentity({ ...input });
+      if (db.users.some((u) => u.username === id.username)) throw new ApiError("That username is taken. Try another.", "conflict", 409);
+      const weak = passwordProblem(input.password, id.username);
+      if (weak) throw new ApiError(weak, "invalid", 400);
+      const user: User = { id: uid("u"), role: "user", ...id, createdAt: new Date(now()).toISOString(), sports: [] };
+      db.users.push(user);
+      db.passwords = { ...db.passwords, [user.id]: await hashPassword(input.password) };
+      write(db);
+      return person(user);
+    },
+
+    async resetPassword(userId, password) {
+      const db = read();
+      requireSuperadmin(db);
+      const target = db.users.find((u) => u.id === userId);
+      if (!target) throw new ApiError("No such person.", "not_found", 404);
+      const weak = passwordProblem(password, target.username);
+      if (weak) throw new ApiError(weak, "invalid", 400);
+      db.passwords = { ...db.passwords, [userId]: await hashPassword(password) };
+      write(db);
+    },
+
+    async renamePerson(userId, username) {
+      const db = read();
+      requireSuperadmin(db);
+      const name = normaliseUsername(username);
+      if (!USERNAME_RE.test(name)) throw new ApiError("Usernames are 3-24 letters, numbers, dots, dashes or underscores.", "invalid", 400);
+      const target = db.users.find((u) => u.id === userId);
+      if (!target) throw new ApiError("No such person.", "not_found", 404);
+      if (db.users.some((u) => u.username === name && u.id !== userId)) throw new ApiError("That username is taken. Try another.", "conflict", 409);
+      const updated = { ...target, username: name };
+      db.users = db.users.map((u) => (u.id === userId ? updated : u));
+      db.tournaments = db.tournaments.map((t) => ({ ...t, players: t.players.map((p) => (p.userId === userId ? { ...p, username: name } : p)) }));
+      write(db);
+      return person(updated);
+    },
+
+    async deletePerson(userId) {
+      const db = read();
+      const me = requireSuperadmin(db);
+      if (userId === me.id) throw new ApiError("The site admin's own account can't be deleted here.", "invalid", 400);
+      const target = db.users.find((u) => u.id === userId);
+      if (!target) throw new ApiError("No such person.", "not_found", 404);
+      if (target.role === "superadmin") throw new ApiError("The site admin's account can't be deleted.", "invalid", 400);
+      db.users = db.users.filter((u) => u.id !== userId);
+      if (db.passwords) delete db.passwords[userId];
+      db.tournaments = db.tournaments
+        .filter((t) => t.ownerId !== userId)
+        .map((t) => ({
+          ...t,
+          admins: t.admins.filter((a) => a.userId !== userId),
+          players: t.players.map((p) => (p.userId === userId ? { ...p, userId: null, username: null } : p)),
+        }));
+      write(db);
     },
 
     async updateProfile(patch) {

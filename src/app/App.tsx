@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { ErrorBoundary } from "../components/ErrorBoundary.tsx";
-import { Spinner, Toasts, cx } from "../components/ui.tsx";
+import { Button, Card, Spinner, Toasts, cx } from "../components/ui.tsx";
 import { PeoplePage } from "../features/admin/PeoplePage.tsx";
 import BalancerPage from "../features/balancer/BalancerPage.tsx";
 import HomePage from "../features/home/HomePage.tsx";
@@ -12,7 +12,7 @@ import { TournamentsPage } from "../features/tournaments/TournamentsPage.tsx";
 import { CreateTournamentPage } from "../features/tournaments/CreateTournamentPage.tsx";
 import { TournamentPage } from "../features/tournaments/TournamentPage.tsx";
 import { href, useRoute } from "../state/route.ts";
-import { session, useMode, useReady, useUser } from "../state/session.ts";
+import { bootSession, session, useBootError, useMode, useReady, useUser } from "../state/session.ts";
 import { dismiss, useToasts } from "../state/toast.ts";
 import { Logo } from "./Logo.tsx";
 
@@ -50,6 +50,11 @@ function Header() {
               <a href={href("/profile")} className="flex items-center gap-2 rounded-full pl-1 pr-3 py-1 hover:bg-gray-100 text-slate-700">
                 <span className="h-7 w-7 rounded-full bg-indigo-600 text-white grid place-items-center text-sm font-semibold">{user.name.slice(0, 1).toUpperCase()}</span>
                 <span className="text-sm hidden sm:inline">@{user.username}</span>
+                {user.role !== "user" && (
+                  <span data-testid="role-badge" className="rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold px-2 py-0.5">
+                    {user.role === "superadmin" ? "Site admin" : "Admin"}
+                  </span>
+                )}
               </a>
               <button
                 onClick={() => void session.signOut().then(() => (window.location.hash = "/"))}
@@ -111,6 +116,7 @@ function Routes() {
 
 export default function App() {
   const ready = useReady();
+  const bootError = useBootError();
   const mode = useMode();
   const toasts = useToasts();
   const route = useRoute();
@@ -124,6 +130,12 @@ export default function App() {
               <Routes />
             </Suspense>
           </ErrorBoundary>
+        ) : bootError ? (
+          <Card className="max-w-md mx-auto text-center" data-testid="boot-error">
+            <h1 className="text-xl font-bold mb-2">We can't reach Matchday right now</h1>
+            <p className="text-sm text-gray-600 mb-4">{bootError} Your data is safe; this is usually a short hiccup. If it keeps happening, check that you're using the main address rather than a protected preview link.</p>
+            <Button onClick={() => void bootSession()}>Try again</Button>
+          </Card>
         ) : (
           <Spinner label="Warming up the scoreboard…" />
         )}

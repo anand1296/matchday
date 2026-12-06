@@ -283,6 +283,64 @@ describe("passwords", () => {
   });
 });
 
+describe("site admin tools", () => {
+  const setup = async () => {
+    const w = world();
+    const boss = w.make();
+    await boss.signUp({ name: "Boss", username: "boss1", dob: "1990-01-01", password: PW, sports: [] });
+    const pat = w.make();
+    const patUser = await pat.signUp({ name: "Pat", username: "patty", dob: "1990-01-01", password: PW, sports: [] });
+    await boss.signIn("boss1", PW);
+    return { w, boss, pat, patUser };
+  };
+
+  it("adds a person who can sign in with the password they were given", async () => {
+    const { w, boss } = await setup();
+    const added = await boss.createPerson({ name: "Zed", username: "Zed_1", dob: "1991-02-03", password: "temp password" });
+    assert.equal(added.username, "zed_1");
+    assert.equal(added.role, "user");
+    await w.make().signIn("zed_1", "temp password");
+    await boss.signIn("boss1", PW); // the demo shares one browser session, so switch back
+    await rejects(boss.createPerson({ name: "Dup", username: "zed_1", dob: "1991-02-03", password: "temp password" }), "conflict");
+    await rejects(boss.createPerson({ name: "Weak", username: "weak1", dob: "1991-02-03", password: "x" }), "invalid");
+  });
+
+  it("resets anyone's password, including their own", async () => {
+    const { w, boss, patUser } = await setup();
+    await boss.resetPassword(patUser.id, "reset by boss");
+    await rejects(w.make().signIn("patty", PW), "invalid_login");
+    await w.make().signIn("patty", "reset by boss");
+    await boss.signIn("boss1", PW);
+    const me = (await boss.bootstrap()).user!;
+    await boss.resetPassword(me.id, "my own new one");
+    await w.make().signIn("boss1", "my own new one");
+  });
+
+  it("renames anyone, refusing taken names", async () => {
+    const { w, boss, patUser } = await setup();
+    await rejects(boss.renamePerson(patUser.id, "boss1"), "conflict");
+    await rejects(boss.renamePerson(patUser.id, "x"), "invalid");
+    const renamed = await boss.renamePerson(patUser.id, "@Pat_New");
+    assert.equal(renamed.username, "pat_new");
+    await w.make().signIn("pat_new", PW);
+    await rejects(w.make().signIn("patty", PW), "invalid_login");
+  });
+
+  it("deletes players but never the site admin; others can do none of this", async () => {
+    const { boss, pat, patUser } = await setup();
+    await pat.signIn("patty", PW);
+    await rejects(pat.resetPassword(patUser.id, "hijack attempt"), "forbidden");
+    await rejects(pat.createPerson({ name: "Q", username: "qqq", dob: "1990-01-01", password: PW }), "forbidden");
+    await rejects(pat.deletePerson(patUser.id), "forbidden");
+    await boss.signIn("boss1", PW);
+    const me = (await boss.bootstrap()).user!;
+    await rejects(boss.deletePerson(me.id), "invalid");
+    await boss.deletePerson(patUser.id);
+    assert.equal((await boss.listPeople()).some((p) => p.id === patUser.id), false);
+    await rejects(boss.deletePerson(patUser.id), "not_found");
+  });
+});
+
 describe("roles: who may create tournaments", () => {
   const input = (clock: { now: number }) => ({
     name: "Cup",

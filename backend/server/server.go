@@ -106,7 +106,11 @@ func (s *Server) apiRoutes() http.Handler {
 	route("DELETE /me", s.deleteAccount)
 	route("PUT /me/password", s.changePassword)
 	route("GET /people", s.listPeople)
+	route("POST /people", s.createPerson)
 	route("PUT /people/{userId}/role", s.setRole)
+	route("PUT /people/{userId}/password", s.resetPassword)
+	route("PUT /people/{userId}/username", s.renamePerson)
+	route("DELETE /people/{userId}", s.deletePerson)
 
 	route("POST /sports", s.createSport)
 	route("DELETE /sports/{id}", s.deleteSport)

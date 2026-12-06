@@ -61,3 +61,11 @@ Roles are `user`, `admin`, `superadmin`. Only admins and the superadmin create t
 **Why.** A date of birth is not a secret, and the superadmin account can grant admin, so it needed a real credential.
 
 **Left out on purpose.** Password reset by email (no email is required at sign-up). A forgotten password is cleared by the site admin: `UPDATE users SET password_hash = '' WHERE username = '...'`, after which the person uses the one-time date-of-birth path to choose a new one.
+
+## ADR: Site admin account tools
+
+The site admin can add, rename, reset the password of, and delete people (`POST /people`, `PUT /people/{id}/username`, `PUT /people/{id}/password`, `DELETE /people/{id}`). Resetting or renaming someone else signs them out everywhere. The site admin may rename or reset their own account but not delete it. `SUPERADMIN_USERNAME` only *creates* the first superadmin (it applies only while no superadmin exists), so renaming the site admin can't let someone else claim the old username and the role.
+
+## ADR: No silent fallback to demo mode
+
+Demo mode (data kept in one browser) is chosen only when there is plainly no API (404 or a static page, or localhost). If a deployed site's API doesn't answer, the app retries and then shows an error with a Retry button.

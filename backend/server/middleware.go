@@ -119,7 +119,7 @@ func (s *Server) session(next http.Handler) http.Handler {
 			switch {
 			case err == nil:
 				// The configured superadmin is promoted even if their account predates the setting.
-				if s.isSuperadmin(user.Username) && user.Role != store.RoleSuperadmin {
+				if user.Role != store.RoleSuperadmin && s.claimsSuperadmin(r.Context(), user.Username) {
 					if err := store.SetRole(r.Context(), s.store.DB(), user.ID, store.RoleSuperadmin); err == nil {
 						user.Role = store.RoleSuperadmin
 					}

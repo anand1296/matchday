@@ -148,6 +148,14 @@ export interface Api {
   /** Superadmin only: everyone with an account, and who may create tournaments. */
   listPeople(): Promise<PersonSummary[]>;
   setRole(userId: string, role: "user" | "admin"): Promise<PersonSummary>;
+  /** Site admin: add a person's account. */
+  createPerson(input: { name: string; username: string; dob: string; password: string }): Promise<PersonSummary>;
+  /** Site admin: set a new password for anyone (including themselves); signs that person out elsewhere. */
+  resetPassword(userId: string, password: string): Promise<void>;
+  /** Site admin: change anyone's username. */
+  renamePerson(userId: string, username: string): Promise<PersonSummary>;
+  /** Site admin: delete a person's account (and the tournaments they own). Not the site admin's own. */
+  deletePerson(userId: string): Promise<void>;
 
   createSport(input: CustomSportInput): Promise<SportDef>;
   deleteSport(id: string): Promise<void>;

@@ -263,3 +263,33 @@ func PersonByID(ctx context.Context, q DBTX, id string) (*Person, error) {
 	}
 	return &p, err
 }
+
+// HasSuperadmin reports whether a superadmin account exists.
+func HasSuperadmin(ctx context.Context, q DBTX) (bool, error) {
+	var ok bool
+	err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE role = 'superadmin')`).Scan(&ok)
+	return ok, err
+}
+
+// RenameUser changes a username (callers have validated it); a taken one yields ErrConflict.
+// Names kept on tournament rosters follow it.
+func RenameUser(ctx context.Context, q DBTX, id, username string) error {
+	res, err := q.ExecContext(ctx, `UPDATE users SET username = $2 WHERE id = $1`, id, username)
+	if isUniqueViolation(err) {
+		return ErrConflict
+	}
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	_, err = q.ExecContext(ctx, `UPDATE players SET username = $2 WHERE user_id = $1`, id, username)
+	return err
+}
+
+// DeleteUserSessions signs a person out everywhere.
+func DeleteUserSessions(ctx context.Context, q DBTX, id string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, id)
+	return err
+}

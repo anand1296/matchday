@@ -11,6 +11,7 @@ test("roles: players can't create tournaments until the site admin makes them an
   await page.goto("/#/tournaments");
   await expect(create).toBeVisible();
   await expect(page.getByRole("link", { name: "People" })).toBeVisible();
+  await expect(page.getByTestId("role-badge")).toHaveText("Site admin");
   await signOut(page);
 
   // A regular player sees tournaments but has no way to create one.
@@ -18,6 +19,7 @@ test("roles: players can't create tournaments until the site admin makes them an
   await page.goto("/#/tournaments");
   await expect(page.getByRole("heading", { name: "Tournaments" })).toBeVisible();
   await expect(create).toHaveCount(0);
+  await expect(page.getByTestId("role-badge")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "People" })).toHaveCount(0);
   await page.goto("/#/");
   await expect(create).toHaveCount(0);
@@ -37,6 +39,7 @@ test("roles: players can't create tournaments until the site admin makes them an
 
   // Now Pat can create.
   await signIn(page, "pat_roles");
+  await expect(page.getByTestId("role-badge")).toHaveText("Admin");
   await page.goto("/#/tournaments");
   await expect(create).toBeVisible();
   await page.goto("/#/t/new");
