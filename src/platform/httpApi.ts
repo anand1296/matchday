@@ -4,6 +4,7 @@ import {
   ApiError,
   type Api,
   type Bootstrap,
+  type Candidate,
   type CustomSportInput,
   type PersonSummary,
   type TournamentSummary,
@@ -72,6 +73,8 @@ export function createHttpApi(): Api {
     join: (id, options) => call<TournamentView>("POST", `${t(id)}/join`, options),
     withdraw: (id) => call<TournamentView>("DELETE", `${t(id)}/join`),
     saveRoster: (id, roster) => call<TournamentView>("PUT", `${t(id)}/roster`, roster),
+    listCandidates: (id, query) => call<Candidate[]>("GET", `${t(id)}/candidates?q=${encodeURIComponent(query)}`),
+    addPlayers: (id, userIds) => call<TournamentView>("POST", `${t(id)}/players`, { userIds }),
     startDraw: (id, draw) => call<TournamentView>("POST", `${t(id)}/draw`, draw),
     saveMatches: (id, patch) => call<TournamentView>("PATCH", `${t(id)}/matches`, patch),
   };

@@ -14,7 +14,8 @@
     "check": "npm run typecheck && npm run lint && npm test",
     "test:e2e": "playwright test",
     "dev:api": "go run ./cmd/server",
-    "test:go": "go test ./..."
+    "test:go": "go test ./...",
+    "demo:record": "bash scripts/demo/record.sh"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.16",

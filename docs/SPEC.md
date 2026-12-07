@@ -48,7 +48,9 @@ Errors are `{ "error": { "code", "message" } }` with these codes: `invalid` 400,
 | `DELETE /tournaments/{id}/admins/{userId}` | creator (or self) | |
 | `POST /tournaments/{id}/join` | user | `{}` or `{ entryId }` or `{ newEntryName }` |
 | `DELETE /tournaments/{id}/join` | user | withdraw |
-| `PUT /tournaments/{id}/roster` | admin | `{ players, entries }`, before the draw |
+| `PUT /tournaments/{id}/roster` | admin | `{ players, entries }`, before the draw. Players may carry `specialization` and `skills` (checked against the sport; the rating is worked out from the skills) |
+| `GET /tournaments/{id}/candidates?q=` | admin | Registered people matching `q` (name or username) who aren't in the tournament, up to 20, with their rating, role and skills for its sport |
+| `POST /tournaments/{id}/players` | admin | `{ userIds }` (1-100), before the draw: adds registered people linked to their accounts; people already in are skipped |
 | `POST /tournaments/{id}/draw` | admin | `{ entries, matches, config? }` |
 | `PATCH /tournaments/{id}/matches` | admin | `{ upsert, remove, status?, baseRevision }` |
 

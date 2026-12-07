@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/lib/pq"
@@ -292,4 +293,27 @@ func RenameUser(ctx context.Context, q DBTX, id, username string) error {
 func DeleteUserSessions(ctx context.Context, q DBTX, id string) error {
 	_, err := q.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, id)
 	return err
+}
+
+// SearchUsers finds accounts whose name or username contains q (case-insensitive), for an
+// organiser adding registered players. Usernames that start with q come first.
+func SearchUsers(ctx context.Context, q DBTX, query string, limit int) ([]User, error) {
+	like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(strings.ToLower(query)) + "%"
+	rows, err := q.QueryContext(ctx, `SELECT `+userColumns+` FROM users u
+		WHERE lower(u.username) LIKE $1 OR lower(u.name) LIKE $1
+		ORDER BY (lower(u.username) LIKE $2) DESC, lower(u.name), u.id LIMIT $3`,
+		like, strings.TrimSuffix(like[1:], "%")+"%", limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []User{}
+	for rows.Next() {
+		u, err := scanUser(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *u)
+	}
+	return out, rows.Err()
 }

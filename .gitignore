@@ -34,3 +34,6 @@ playwright-report
 .env.local
 /bin
 /tmp-go
+
+# Demo recordings (npm run demo:record)
+demo-output

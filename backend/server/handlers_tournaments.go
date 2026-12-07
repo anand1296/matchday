@@ -2,12 +2,15 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
+	"math"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/anand1296/matchday/backend/auth"
 	"github.com/anand1296/matchday/backend/store"
+	"github.com/anand1296/matchday/catalog"
 )
 
 // tournamentView is the document plus what the viewer may do with it.
@@ -313,8 +316,8 @@ func (s *Server) join(w http.ResponseWriter, r *http.Request) error {
 		}
 		player := store.Player{
 			ID: auth.ID("p", 8), UserID: &user.ID, Username: &user.Username, Name: user.Name, JoinedAt: now.UTC(),
-			Rating: userRatingFor(user, t.SportID),
 		}
+		player.Rating, player.Specialization, player.Skills = userProfileFor(user, t.SportID)
 		full := func() error {
 			if t.MaxEntries != nil && len(t.Entries) >= *t.MaxEntries {
 				return newErr(http.StatusConflict, "full", "This tournament is full.")
@@ -367,18 +370,173 @@ func (s *Server) join(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// userRatingFor reads the user's overall rating for a sport from their stored ratings.
-func userRatingFor(user *store.User, sportID string) *float64 {
+// userProfileFor reads a user's overall rating, role and per-skill ratings for a sport from their
+// profile. Each is nil when they haven't rated themselves for it.
+func userProfileFor(user *store.User, sportID string) (rating *float64, specialization *string, skills map[string]int) {
 	var ratings []sportRating
 	if err := json.Unmarshal(user.Sports, &ratings); err != nil {
-		return nil
+		return nil, nil, nil
 	}
 	for _, r := range ratings {
 		if r.SportID == sportID {
 			v := r.Rating
-			return &v
+			return &v, r.Specialization, r.Skills
 		}
 	}
+	return nil, nil, nil
+}
+
+// cleanPlayerProfile checks a roster player's role and skill ratings against the sport, and derives
+// the overall rating from the skills when there are any.
+func cleanPlayerProfile(p *store.Player, sport catalog.Sport) *apiError {
+	if p.Specialization != nil {
+		ok := false
+		for _, sp := range sport.Specializations {
+			if sp.ID == *p.Specialization {
+				ok = true
+			}
+		}
+		if !ok {
+			return invalid(p.Name + " has a role " + sport.Name + " doesn't have.")
+		}
+	}
+	if len(p.Skills) == 0 {
+		p.Skills = nil
+		return nil
+	}
+	if len(sport.Skills) == 0 {
+		return invalid(sport.Name + " has no separate skill ratings.")
+	}
+	total := 0
+	for _, skill := range sport.Skills {
+		v, ok := p.Skills[skill.ID]
+		if !ok || v < 1 || v > 10 {
+			return invalid(p.Name + ": rate " + strings.ToLower(skill.Name) + " from 1 to 10.")
+		}
+		total += v
+	}
+	if len(p.Skills) != len(sport.Skills) {
+		return invalid(p.Name + " has a skill " + sport.Name + " doesn't have.")
+	}
+	overall := math.Round(float64(total)/float64(len(sport.Skills))*10) / 10
+	p.Rating = &overall
+	return nil
+}
+
+// candidate is a registered person an organiser can add to a tournament.
+type candidate struct {
+	ID             string         `json:"id"`
+	Name           string         `json:"name"`
+	Username       string         `json:"username"`
+	Rating         *float64       `json:"rating"`
+	Specialization *string        `json:"specialization"`
+	Skills         map[string]int `json:"skills"`
+}
+
+// candidates lists registered people matching ?q= who aren't in the tournament yet. Organisers only.
+func (s *Server) candidates(w http.ResponseWriter, r *http.Request) error {
+	user, err := requireUser(r)
+	if err != nil {
+		return err
+	}
+	t, err := store.LoadTournament(r.Context(), s.store.DB(), r.PathValue("id"), false)
+	if err != nil {
+		return err
+	}
+	if !isAdmin(t, user) {
+		return errForbidden
+	}
+	query := strings.TrimPrefix(strings.TrimSpace(r.URL.Query().Get("q")), "@")
+	if len([]rune(query)) > 40 {
+		return invalid("Search for up to 40 characters.")
+	}
+	in := map[string]bool{}
+	for _, p := range t.Players {
+		if p.UserID != nil {
+			in[*p.UserID] = true
+		}
+	}
+	users, err := store.SearchUsers(r.Context(), s.store.DB(), query, 20+len(in))
+	if err != nil {
+		return err
+	}
+	out := []candidate{}
+	for i := range users {
+		u := &users[i]
+		if in[u.ID] || len(out) == 20 {
+			continue
+		}
+		c := candidate{ID: u.ID, Name: u.Name, Username: u.Username}
+		c.Rating, c.Specialization, c.Skills = userProfileFor(u, t.SportID)
+		out = append(out, c)
+	}
+	writeJSON(w, http.StatusOK, out)
+	return nil
+}
+
+// addPlayers adds registered people to the roster, linked to their accounts and carrying their
+// ratings for the sport. Organisers only, until the draw. People already in are skipped.
+func (s *Server) addPlayers(w http.ResponseWriter, r *http.Request) error {
+	if _, err := requireUser(r); err != nil {
+		return err
+	}
+	var in struct {
+		UserIDs []string `json:"userIds"`
+	}
+	if err := decode(w, r, smallBody, &in); err != nil {
+		return err
+	}
+	if len(in.UserIDs) == 0 || len(in.UserIDs) > 100 {
+		return invalid("Choose between 1 and 100 people.")
+	}
+	view, err := s.mutate(r, r.PathValue("id"), true, func(tx store.DBTX, t *store.Tournament, _ *store.User) error {
+		if t.Status != "registration" {
+			return newErr(http.StatusConflict, "locked", "The draw has been made; the roster is locked.")
+		}
+		var cfg tournamentConfig
+		if err := json.Unmarshal(t.Config, &cfg); err != nil {
+			return err
+		}
+		already := map[string]bool{}
+		for _, p := range t.Players {
+			if p.UserID != nil {
+				already[*p.UserID] = true
+			}
+		}
+		players, entries := t.Players, t.Entries
+		now := s.now().UTC()
+		for _, id := range in.UserIDs {
+			if already[id] {
+				continue
+			}
+			already[id] = true
+			u, err := store.UserByID(r.Context(), tx, id)
+			if err == store.ErrNotFound {
+				return newErr(http.StatusNotFound, "not_found", "One of those people no longer has an account.")
+			}
+			if err != nil {
+				return err
+			}
+			p := store.Player{ID: auth.ID("p", 8), UserID: &u.ID, Username: &u.Username, Name: u.Name, JoinedAt: now}
+			p.Rating, p.Specialization, p.Skills = userProfileFor(u, t.SportID)
+			players = append(players, p)
+			if cfg.Kind == "single" {
+				entries = append(entries, store.Entry{ID: auth.ID("e", 8), Name: u.Name, PlayerIDs: []string{p.ID}})
+			}
+		}
+		if len(players) > maxPlayers {
+			return invalid("That roster is too large.")
+		}
+		if t.MaxEntries != nil && len(entries) > *t.MaxEntries {
+			left := *t.MaxEntries - len(t.Entries)
+			return newErr(http.StatusConflict, "full", fmt.Sprintf("Only %d more can join this tournament.", max(left, 0)))
+		}
+		return store.ReplaceRoster(r.Context(), tx, t.ID, players, entries)
+	})
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, view)
 	return nil
 }
 
@@ -466,6 +624,11 @@ func (s *Server) saveRoster(w http.ResponseWriter, r *http.Request) error {
 		if t.Status != "registration" {
 			return newErr(http.StatusConflict, "locked", "The draw has been made; the roster is locked.")
 		}
+		sports, err := s.allSports(r.Context(), tx)
+		if err != nil {
+			return err
+		}
+		sport := sports[t.SportID]
 		known := map[string]bool{}
 		for i := range in.Players {
 			p := &in.Players[i]
@@ -479,6 +642,9 @@ func (s *Server) saveRoster(w http.ResponseWriter, r *http.Request) error {
 			known[p.ID] = true
 			if p.Rating != nil && (*p.Rating < 1 || *p.Rating > 10) {
 				return invalid("Ratings are between 1 and 10.")
+			}
+			if aerr := cleanPlayerProfile(p, sport); aerr != nil {
+				return aerr
 			}
 			if p.JoinedAt.IsZero() {
 				p.JoinedAt = s.now().UTC()

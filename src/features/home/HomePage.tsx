@@ -36,7 +36,7 @@ export default function HomePage() {
         </div>
         {!user && (
           <p className="text-sm text-gray-500 mt-4">
-            New? <a href={href("/signup")}>Create a free account</a>: just a name, a username and your date of birth.
+            New? <a href={href("/signup")}>Create a free account</a>: just a name, a username and a password.
           </p>
         )}
       </motion.section>

@@ -71,6 +71,8 @@ func TestProtectedRoutesRequireSignIn(t *testing.T) {
 		{"POST", "/api/sports"},
 		{"POST", "/api/tournaments"},
 		{"POST", "/api/tournaments/abc/join"},
+		{"GET", "/api/tournaments/abc/candidates"},
+		{"POST", "/api/tournaments/abc/players"},
 		{"GET", "/api/people"},
 		{"PUT", "/api/people/u-1/role"},
 		{"PUT", "/api/me/password"},
@@ -223,6 +225,48 @@ func TestPasswordRules(t *testing.T) {
 	for pw, ok := range map[string]bool{"short": false, "12345678": true, "ana_x_ana": true, "Ana_X": false, "": false} {
 		if got := passwordProblem(pw, "ana_x") == ""; got != ok {
 			t.Errorf("passwordProblem(%q) ok=%v, want %v", pw, got, ok)
+		}
+	}
+}
+
+func TestPlayerProfileChecks(t *testing.T) {
+	list, err := catalog.Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cricket, chess catalog.Sport
+	for _, s := range list {
+		switch s.ID {
+		case "cricket":
+			cricket = s
+		case "chess":
+			chess = s
+		}
+	}
+	role := func(s string) *string { return &s }
+	cases := []struct {
+		name  string
+		sport catalog.Sport
+		p     store.Player
+		ok    bool
+		want  float64
+	}{
+		{"role and both skills", cricket, store.Player{Name: "A", Specialization: role("all-rounder"), Skills: map[string]int{"batting": 7, "bowling": 6}}, true, 6.5},
+		{"role only", cricket, store.Player{Name: "A", Specialization: role("bowler")}, true, 0},
+		{"unknown role", cricket, store.Player{Name: "A", Specialization: role("goalkeeper")}, false, 0},
+		{"missing skill", cricket, store.Player{Name: "A", Skills: map[string]int{"batting": 7}}, false, 0},
+		{"extra skill", cricket, store.Player{Name: "A", Skills: map[string]int{"batting": 7, "bowling": 6, "fielding": 9}}, false, 0},
+		{"skill out of range", cricket, store.Player{Name: "A", Skills: map[string]int{"batting": 0, "bowling": 6}}, false, 0},
+		{"skills on a sport without them", chess, store.Player{Name: "A", Skills: map[string]int{"tactics": 6}}, false, 0},
+	}
+	for _, c := range cases {
+		p := c.p
+		aerr := cleanPlayerProfile(&p, c.sport)
+		if (aerr == nil) != c.ok {
+			t.Errorf("%s: ok=%v, want %v (%v)", c.name, aerr == nil, c.ok, aerr)
+		}
+		if c.want != 0 && (p.Rating == nil || *p.Rating != c.want) {
+			t.Errorf("%s: rating %v, want %v", c.name, p.Rating, c.want)
 		}
 	}
 }

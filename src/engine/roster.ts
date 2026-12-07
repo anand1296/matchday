@@ -1,4 +1,4 @@
-import { balancePairs, balanceTeams } from "./balance.ts";
+import { balancePairs, balanceTeams, type BalanceOptions } from "./balance.ts";
 import { maxPlayersPerEntry } from "./lifecycle.ts";
 import type { Entry, Player, TournamentConfig } from "./types.ts";
 import type { Rng } from "./util.ts";
@@ -75,6 +75,7 @@ export function autoBalance(
   rng: Rng,
   nextId: () => string,
   teamCount?: number,
+  options: BalanceOptions = {},
 ): Entry[] {
   const pool = unassignedPlayers(players, entries);
   if (pool.length === 0) return entries;
@@ -88,7 +89,7 @@ export function autoBalance(
   const count = Math.max(1, teamCount ?? Math.ceil(pool.length / size));
   const used = new Set(entries.map((e) => e.name));
   let n = 0;
-  const teams = balanceTeams(pool, count, rng).filter((t) => t.length > 0);
+  const teams = balanceTeams(pool, count, rng, options).filter((t) => t.length > 0);
   return [
     ...entries,
     ...teams.map((team) => {
@@ -99,4 +100,14 @@ export function autoBalance(
       return entryFor(config, nextId(), team, name);
     }),
   ];
+}
+
+/**
+ * Re-balances everyone (placed or waiting) across the existing teams, keeping their names, ids and
+ * seeds. For a team tournament whose teams were built by hand or need a fresh, fairer split.
+ */
+export function rebalanceAll(config: TournamentConfig, players: Player[], entries: Entry[], rng: Rng, options: BalanceOptions = {}): Entry[] {
+  if (config.kind !== "team" || entries.length === 0) return entries;
+  const teams = balanceTeams(players, entries.length, rng, options);
+  return entries.map((e, i) => ({ ...e, playerIds: (teams[i] ?? []).map((p) => p.id) }));
 }

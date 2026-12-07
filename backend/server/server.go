@@ -125,6 +125,8 @@ func (s *Server) apiRoutes() http.Handler {
 	route("POST /tournaments/{id}/join", s.join)
 	route("DELETE /tournaments/{id}/join", s.withdraw)
 	route("PUT /tournaments/{id}/roster", s.saveRoster)
+	route("GET /tournaments/{id}/candidates", s.candidates)
+	route("POST /tournaments/{id}/players", s.addPlayers)
 	route("POST /tournaments/{id}/draw", s.startDraw)
 	route("PATCH /tournaments/{id}/matches", s.saveMatches)
 
