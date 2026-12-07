@@ -4,6 +4,7 @@ import { computeProgress } from "../../engine/lifecycle.ts";
 import type { Match } from "../../engine/types.ts";
 import { ErrorBoundary } from "../../components/ErrorBoundary.tsx";
 import type { TournamentView } from "../../platform/types.ts";
+import { usePageTitle } from "../../hooks/usePageTitle.ts";
 import { navigate } from "../../state/route.ts";
 import { forget, invalidate, prime, useResource } from "../../state/resource.ts";
 import { getApi, useSport, useUser } from "../../state/session.ts";
@@ -41,6 +42,7 @@ function Loaded({ id, tab }: { id: string; tab?: string }) {
   const key = `t:${id}:${user?.id ?? "anon"}`;
   const t = useResource(key, () => getApi().getTournament(id));
   const sport = useSport(t.sportId);
+  usePageTitle(t.name);
 
   const setView = useCallback(
     (view: TournamentView) => {

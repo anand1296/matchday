@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { usePageTitle } from "../hooks/usePageTitle.ts";
 import { ErrorBoundary } from "../components/ErrorBoundary.tsx";
 import ThemeToggle from "../components/ThemeToggle.tsx";
 import { Button, Card, Spinner, Toasts, cx } from "../components/ui.tsx";
@@ -12,7 +13,7 @@ import { CustomSportPage } from "../features/sports/CustomSportPage.tsx";
 import { TournamentsPage } from "../features/tournaments/TournamentsPage.tsx";
 import { CreateTournamentPage } from "../features/tournaments/CreateTournamentPage.tsx";
 import { TournamentPage } from "../features/tournaments/TournamentPage.tsx";
-import { href, useRoute } from "../state/route.ts";
+import { href, navigate, useRoute } from "../state/route.ts";
 import { bootSession, session, useBootError, useMode, useReady, useUser } from "../state/session.ts";
 import { dismiss, useToasts } from "../state/toast.ts";
 import { Logo } from "./Logo.tsx";
@@ -59,7 +60,7 @@ function Header() {
                 )}
               </a>
               <button type="button"
-                onClick={() => void session.signOut().then(() => (window.location.hash = "/"))}
+                onClick={() => void session.signOut().then(() => navigate("/"))}
                 className="text-sm text-gray-500 hover:text-gray-800 px-2 py-1 rounded-lg hover:bg-gray-100"
               >
                 Sign out
@@ -81,9 +82,20 @@ function Header() {
   );
 }
 
+const TITLES: Record<string, string> = {
+  signup: "Join",
+  signin: "Sign in",
+  profile: "Your profile",
+  sports: "Sports",
+  tournaments: "Tournaments",
+  balancer: "Team Balancer",
+  people: "People",
+};
+
 function Routes() {
   const { segments } = useRoute();
   const [a, b, c] = segments;
+  usePageTitle(a === undefined ? null : a === "t" && b && b !== "new" ? undefined : a === "t" ? "New tournament" : (TITLES[a] ?? "Page not found"));
   switch (a) {
     case undefined:
       return <HomePage />;

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test.describe("follows the device", () => {
   test.use({ colorScheme: "dark" });
   test("dark device gets dark mode, and the button cycles Auto, Light, Dark and remembers it", async ({ page }) => {
-    await page.goto("/#/signin");
+    await page.goto("/signin");
     const html = page.locator("html");
     await expect(html).toHaveClass(/dark/);
     const toggle = page.getByTestId("theme-toggle");
@@ -25,7 +25,7 @@ test.describe("follows the device", () => {
 test("works on a phone: no sideways scrolling on the main pages", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true });
   const page = await context.newPage();
-  for (const route of ["/#/", "/#/signin", "/#/signup", "/#/sports", "/#/tournaments"]) {
+  for (const route of ["/", "/signin", "/signup", "/sports", "/tournaments"]) {
     await page.goto(route);
     await page.waitForTimeout(400);
     const { sw, iw } = (await page.evaluate("({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })")) as { sw: number; iw: number };

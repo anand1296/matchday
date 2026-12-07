@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 export const PASSWORD = "correct horse battery";
 
 export async function signUp(page: Page, name: string, username: string, dob = "1996-12-25") {
-  await page.goto("/#/signup");
+  await page.goto("/signup");
   await page.getByLabel("Name", { exact: true }).fill(name);
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
@@ -19,7 +19,7 @@ export async function signOut(page: Page) {
 }
 
 export async function signIn(page: Page, username: string, password = PASSWORD) {
-  await page.goto("/#/signin");
+  await page.goto("/signin");
   await page.getByLabel("Username").fill(username);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.locator("form").getByRole("button", { name: /Sign in/ }).click();
@@ -28,7 +28,7 @@ export async function signIn(page: Page, username: string, password = PASSWORD) 
 
 /** Opens the Create wizard on a given game and returns after step "Who plays". */
 export async function startWizard(page: Page, game: string) {
-  await page.goto("/#/t/new");
+  await page.goto("/t/new");
   await page.getByRole("radio", { name: new RegExp(game, "i") }).click();
   await page.getByRole("button", { name: /Next/ }).click();
 }

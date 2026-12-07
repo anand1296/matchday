@@ -4,7 +4,7 @@
 
 Matchday builds the draw, keeps the score and updates the table for **football, basketball, table tennis, badminton, chess, carrom, cricket** and any game you invent. Leagues, knockouts, groups + knockout and Swiss are all built in, with seeding, Davis Cup style team ties and four-board chess team matches.
 
-It grew out of **Team Balancer**, which is still here: the original team balancer lives at `#/balancer` and its algorithm now powers the "auto-balance" button on a tournament's roster.
+It grew out of **Team Balancer**, which is still here: the original team balancer lives at `/balancer` and its algorithm now powers the "auto-balance" button on a tournament's roster.
 
 > **Try it without a backend.** With no server running, Matchday falls back to *local mode*: everything is stored in your browser (and enforces the same rules as the real server). Run `npm install && npm run dev` and you have a working app.
 
@@ -37,7 +37,7 @@ It grew out of **Team Balancer**, which is still here: the original team balance
 - **Sign in with username + password.** Passwords are stored as salted PBKDF2-SHA256 hashes. The date of birth only tells people apart; it is not a credential. See [the decision](docs/DECISIONS.md#adr-3-username--date-of-birth-sign-in).
 
 ### Experience
-Responsive, keyboard-friendly, with Escape-to-close dialogs, live score validation, shareable hash URLs (`/#/t/k3m9xq`) and a refresh button for spectators.
+Responsive, keyboard-friendly, with Escape-to-close dialogs, live score validation, clean, shareable URLs (`/t/k3m9xq`) with per-page tab titles and a refresh button for spectators.
 
 ---
 

@@ -21,7 +21,7 @@ Automated first, manual for what a person should still eyeball.
 | League | After the last match: champion / extra round / knockout | ☐ |
 | Mobile (≤640px) | Bracket scrolls, dialogs fit, tabs reachable | ☐ |
 | Keyboard | Escape closes dialogs; every control reachable and labelled | ☐ |
-| Team Balancer | `#/balancer` still balances and "Clear all" keeps tournament data | ☐ |
+| Team Balancer | `/balancer` still balances and "Clear all" keeps tournament data | ☐ |
 
 ---
 

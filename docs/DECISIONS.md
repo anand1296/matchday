@@ -44,11 +44,13 @@ Short records of the choices that shape Matchday, with their trade-offs.
 
 **Why.** Two co-organisers can score at the same time. Last-write-wins would silently drop a result. Row locks serialise writers; the revision tells the loser what happened.
 
-## ADR 7: Hash routing
+## ADR 7: Clean URLs (History API), replacing hash routing
 
-**Decision.** Routes are `/#/...`.
+**Decision.** Routes are real paths (`/t/k3m9xq/fixtures`), using the History API. Every host serves `index.html` for non-API paths: a `vercel.json` rewrite, the Go `staticSite` fallback, and `vite preview`/dev by default. Plain `<a href="/...">` links are handled client-side by one document-level click listener, which leaves new-tab and modified clicks, downloads, other origins and `/api` alone.
 
-**Why.** Static hosting, shareable links and no server rewrite rules. A tournament link works from a chat message.
+**Why.** Clean URLs are what people expect from a professional app, read better when shared, and let each page have its own tab title. The original reason for hash routing (no server rewrite rules) no longer applies now that we deploy with a rewrite.
+
+**Compatibility.** Old `/#/...` links are rewritten to the clean path on load (`history.replaceState`), so anything shared before still works.
 
 ## ADR: Only admins create tournaments
 
