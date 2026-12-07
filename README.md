@@ -143,6 +143,10 @@ Required to register: **name, username, password, date of birth.** Optional: ema
 
 Layouts are responsive (checked at 360-390px wide with no sideways scrolling). Dark mode follows the device by default; the **Auto / Light / Dark** button in the header overrides it and is remembered in the browser.
 
+## Demo videos
+
+`npm run demo:record` films a short walkthrough (sign up → create a Swiss chess tournament → score three rounds → standings → dark mode → People page) at desktop and phone sizes against a local build, and writes `demo-output/Matchday demo desktop.mp4` and `…phone.mp4`. Needs ffmpeg. Re-run it after UI changes.
+
 ## Roles
 
 Only the super admin (`SUPERADMIN_USERNAME`) and admins can create tournaments; everyone else can join and view. The super admin manages people from the **People** page: add a person, reset anyone's password (including their own), rename a username, grant or revoke admin, or delete an account. A "Super admin" or "Admin" badge next to your name in the header shows your role. If the server can't be reached, the app now says so and offers a retry instead of quietly switching to browser-only demo mode.

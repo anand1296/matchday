@@ -31,5 +31,16 @@ test("works on a phone: no sideways scrolling on the main pages", async ({ brows
     const { sw, iw } = (await page.evaluate("({ sw: document.documentElement.scrollWidth, iw: window.innerWidth })")) as { sw: number; iw: number };
     expect(sw, `${route} is wider than the screen`).toBeLessThanOrEqual(iw + 1);
   }
+  // Toasts sit at the top on phones, clear of bottom-sheet dialogs and their buttons.
+  const box = await page.getByTestId("toasts").boundingBox();
+  expect(box && box.y).toBeLessThan(60);
   await context.close();
+});
+
+test("toasts sit bottom-right on larger screens", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/signin");
+  const box = await page.getByTestId("toasts").boundingBox();
+  expect(box!.y).toBeGreaterThan(700);
+  expect(box!.x).toBeGreaterThan(800);
 });

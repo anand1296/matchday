@@ -134,12 +134,15 @@ export default function App() {
   const mode = useMode();
   const toasts = useToasts();
   const route = useRoute();
+  // Reset the error boundary when you move to another page or tournament, but not between a
+  // tournament's tabs (/t/abc → /t/abc/standings): remounting there reloaded the whole page.
+  const pageKey = route.segments.slice(0, 2).join("/");
   return (
     <div className="min-h-screen page-bg flex flex-col">
       <Header />
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6">
         {ready ? (
-          <ErrorBoundary key={route.path}>
+          <ErrorBoundary key={pageKey}>
             <Suspense fallback={<Spinner />}>
               <Routes />
             </Suspense>

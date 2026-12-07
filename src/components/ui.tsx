@@ -267,7 +267,12 @@ export function Stepper({ steps, current }: { steps: string[]; current: number }
 
 export function Toasts({ items, onDismiss }: { items: { id: number; kind: string; text: string }[]; onDismiss: (id: number) => void }) {
   return (
-    <div aria-live="polite" className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm">
+    // Phones: top of the screen, so toasts never cover a bottom sheet's buttons. Larger screens: bottom right.
+    <div
+      aria-live="polite"
+      data-testid="toasts"
+      className="fixed z-[60] flex flex-col gap-2 top-3 inset-x-3 pt-[env(safe-area-inset-top)] sm:pt-0 sm:inset-x-auto sm:top-auto sm:bottom-4 sm:right-4 sm:max-w-sm"
+    >
       <AnimatePresence>
         {items.map((t) => (
           <motion.div
