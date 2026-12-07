@@ -71,3 +71,11 @@ The super admin can add, rename, reset the password of, and delete people (`POST
 ## ADR: No silent fallback to demo mode
 
 Demo mode (data kept in one browser) is chosen only when there is plainly no API (404 or a static page, or localhost). If a deployed site's API doesn't answer, the app retries and then shows an error with a Retry button.
+
+## ADR: Registered players and role-aware balancing
+
+**Decision.** Organisers add registered people through `GET /tournaments/{id}/candidates` and `POST /tournaments/{id}/players`, not by typing user ids into the roster: the roster endpoint still refuses to attach an account to a player, so only these endpoints can link one. Search returns names, usernames and the person's self-ratings for that sport only, and only to that tournament's organisers. Tournament players store a role (`specialization`) and per-skill ratings (`skills`, migration 004), copied from the profile when someone joins or is added, or typed in for guests.
+
+Team balancing deals the scarcest role first (one keeper per team before anything else), then evens out strength with like-for-like swaps between teams (which never upset the role spread or team sizes), minimising the spread of team totals plus half-weight spreads per skill. It restarts from a few different shuffles and keeps the most even result. Over 200 random 20-player cricket squads the worst gap between team averages was 0.4 and the mean 0.2; 240 players balance in about 0.2 s.
+
+Cricket's catalog minimum team size is now 3, so 5- and 6-a-side formats are listed honestly (the servers already allowed teams from 2).

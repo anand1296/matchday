@@ -1,13 +1,15 @@
-import { useState } from "react";
-import { Badge, Button, Card, EmptyState, Field, SectionTitle } from "../../components/ui.tsx";
+import { useMemo, useState } from "react";
+import { Badge, Button, Card, EmptyState, Field, Modal, SectionTitle } from "../../components/ui.tsx";
+import { balanceReport, type BalanceOptions } from "../../engine/balance.ts";
 import { drawReadiness, generateDraw, maxPlayersPerEntry } from "../../engine/lifecycle.ts";
-import { autoBalance, entryFor, movePlayer, removePlayer, unassignedPlayers } from "../../engine/roster.ts";
+import { autoBalance, entryFor, movePlayer, rebalanceAll, removePlayer, unassignedPlayers } from "../../engine/roster.ts";
 import type { Entry, Player } from "../../engine/types.ts";
 import { rngFromString } from "../../engine/util.ts";
 import { uid } from "../../lib/ids.ts";
 import { getApi } from "../../state/session.ts";
 import { toast, toastError } from "../../state/toast.ts";
 import { useTournamentCtx } from "./context.tsx";
+import { AddGuest, AddRegisteredPlayers, BalanceBadge, PlayerDetails, TeamSummary, type GuestInput } from "./RosterTools.tsx";
 
 export function PlayersTab() {
   const { t, sport, setView, playerName } = useTournamentCtx();
@@ -15,9 +17,15 @@ export function PlayersTab() {
   const editable = admin && t.status === "registration";
   const kind = t.config.kind;
   const [busy, setBusy] = useState(false);
-  const [guest, setGuest] = useState("");
-  const [guestRating, setGuestRating] = useState("");
   const [teamCount, setTeamCount] = useState("");
+  const [confirmRebalance, setConfirmRebalance] = useState(false);
+  // Sports with roles (cricket) spread each role across teams and even out every skill, not just the total.
+  const balanceOptions = useMemo<BalanceOptions>(() => ({ roles: sport.specializations.map((s) => s.id), skills: sport.skills.map((s) => s.id) }), [sport]);
+  const report = useMemo(() => {
+    if (kind !== "team" || t.entries.length < 2) return null;
+    const byId = new Map(t.players.map((p) => [p.id, p]));
+    return balanceReport(t.entries.map((e) => e.playerIds.map((id) => byId.get(id)!).filter(Boolean)), balanceOptions);
+  }, [kind, t.entries, t.players, balanceOptions]);
   const pool = unassignedPlayers(t.players, t.entries);
   const problems = drawReadiness(t.config, t.entries, t.players);
   const noun = kind === "double" ? "pair" : "team";
@@ -35,18 +43,31 @@ export function PlayersTab() {
     }
   };
 
-  const addGuest = async () => {
-    const name = guest.trim();
-    if (!name) return;
-    const rating = guestRating === "" ? null : Math.min(10, Math.max(1, Number(guestRating)));
-    const player: Player = { id: uid("p"), userId: null, username: null, name, rating, joinedAt: new Date().toISOString() };
+  const addGuest = async (guest: GuestInput) => {
+    const player: Player = { id: uid("p"), userId: null, username: null, ...guest, joinedAt: new Date().toISOString() };
     const players = [...t.players, player];
     // Singles: a player is their own entry straight away.
     const entries = kind === "single" ? [...t.entries, entryFor(t.config, uid("e"), [player])] : t.entries;
-    await save(players, entries, `${name} added`);
-    setGuest("");
-    setGuestRating("");
+    await save(players, entries, `${guest.name} added`);
   };
+
+  const addRegistered = async (userIds: string[]) => {
+    setBusy(true);
+    try {
+      setView(await getApi().addPlayers(t.id, userIds));
+      toast("success", userIds.length === 1 ? "Player added" : `${userIds.length} players added`);
+      return true;
+    } catch (error) {
+      toastError(error);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Why `players` can't be split into `teams` teams of at most `cap`, or null. */
+  const sizeProblem = (players: number, teams: number) =>
+    kind === "team" && Math.ceil(players / teams) > cap ? `${players} players in ${teams} teams makes teams of ${Math.ceil(players / teams)}, but the limit is ${cap}. Use at least ${Math.ceil(players / cap)} teams.` : null;
 
   const move = (playerId: string, to: string) => {
     const out = movePlayer(t.config, t.entries, playerId, to || null);
@@ -67,8 +88,20 @@ export function PlayersTab() {
 
   const balance = () => {
     const count = teamCount ? Number(teamCount) : undefined;
-    const entries = autoBalance(t.config, t.players, t.entries, rngFromString(`${t.id}:${t.players.length}:${Date.now()}`), () => uid("e"), count);
-    void save(t.players, entries, kind === "double" ? "Pairs balanced" : "Players placed");
+    if (count !== undefined) {
+      const problem = sizeProblem(pool.length, count);
+      if (problem) return toastError(new Error(problem));
+    }
+    const entries = autoBalance(t.config, t.players, t.entries, rngFromString(`${t.id}:${t.players.length}:${Date.now()}`), () => uid("e"), count, balanceOptions);
+    void save(t.players, entries, kind === "double" ? "Pairs balanced" : "Teams balanced");
+  };
+
+  const rebalance = () => {
+    setConfirmRebalance(false);
+    const problem = sizeProblem(t.players.length, t.entries.length);
+    if (problem) return toastError(new Error(problem));
+    const entries = rebalanceAll(t.config, t.players, t.entries, rngFromString(`${t.id}:${Date.now()}`), balanceOptions);
+    void save(t.players, entries, "Teams rebalanced");
   };
 
   const draw = async () => {
@@ -104,16 +137,17 @@ export function PlayersTab() {
               </label>
             )}
           </div>
+          {report && <TeamSummary sport={sport} report={report.teams[t.entries.indexOf(e)]} />}
           {kind !== "single" && (
             <ul className="grid gap-1">
               {e.playerIds.map((pid) => {
                 const p = t.players.find((x) => x.id === pid);
                 return (
-                  <li key={pid} className="flex items-center justify-between gap-2 text-sm">
-                    <span>{p?.name}{p?.username && <span className="text-gray-400"> @{p.username}</span>}{p?.rating != null && <span className="text-gray-500"> · {p.rating}/10</span>}</span>
+                  <li key={pid} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm">
+                    <span>{p?.name}{p && <PlayerDetails sport={sport} player={p} />}</span>
                     {editable && (
-                      <span className="flex gap-1">
-                        <select aria-label={`Move ${p?.name}`} value="" onChange={(ev) => move(pid, ev.target.value)} className="max-w-32! py-1! text-xs!">
+                      <span className="flex gap-1 shrink-0 ml-auto">
+                        <select aria-label={`Move ${p?.name}`} value="" onChange={(ev) => move(pid, ev.target.value)} className="w-28! py-1! text-xs!">
                           <option value="">Move…</option>
                           <option value="">Unassign</option>
                           {t.entries.filter((x) => x.id !== e.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
@@ -131,7 +165,7 @@ export function PlayersTab() {
           )}
           {kind === "single" && (() => {
             const p = t.players.find((x) => x.id === e.playerIds[0]);
-            return p?.rating != null ? <span className="text-xs text-gray-500">Rating {p.rating}/10{p.username ? ` · @${p.username}` : ""}</span> : p?.username ? <span className="text-xs text-gray-500">@{p.username}</span> : null;
+            return p ? <span className="text-xs"><PlayerDetails sport={sport} player={p} /></span> : null;
           })()}
           {editable && kind === "team" && e.playerIds.length === 0 && (
             <Button size="sm" variant="ghost" onClick={() => void save(t.players, t.entries.filter((x) => x.id !== e.id))}>Delete empty team</Button>
@@ -148,28 +182,19 @@ export function PlayersTab() {
 
   return (
     <div className="grid gap-5">
-      {editable && (
-        <Card>
-          <SectionTitle>Add a player</SectionTitle>
-          <p className="text-xs text-gray-500 mb-3">For people without an account. Only a name{sport.ratingLabel ? ` and an optional ${sport.ratingLabel.toLowerCase()}` : ""} is stored.</p>
-          <div className="flex flex-wrap items-end gap-3">
-            <Field label="Name" htmlFor="guest-name"><input id="guest-name" value={guest} maxLength={60} onChange={(e) => setGuest(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void addGuest()} /></Field>
-            <Field label="Rating 1–10 (optional)" htmlFor="guest-rating"><input id="guest-rating" type="number" min={1} max={10} value={guestRating} onChange={(e) => setGuestRating(e.target.value)} /></Field>
-            <div className="mb-4"><Button disabled={busy || !guest.trim()} onClick={() => void addGuest()}>Add</Button></div>
-          </div>
-        </Card>
-      )}
+      {editable && <AddRegisteredPlayers tournamentId={t.id} sport={sport} busy={busy} onAdd={addRegistered} />}
+      {editable && <AddGuest sport={sport} busy={busy} onAdd={addGuest} />}
 
       {pool.length > 0 && (
         <Card className="bg-amber-50/60 border-amber-100">
           <SectionTitle aside={<Badge tone="amber">{pool.length} waiting</Badge>}>Not in a {noun} yet</SectionTitle>
           <ul className="grid gap-2">
             {pool.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 text-sm" data-testid="pool-player">
-                <span>{p.name}{p.rating != null && <span className="text-gray-500"> · {p.rating}/10</span>}</span>
+              <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm" data-testid="pool-player">
+                <span>{p.name}<PlayerDetails sport={sport} player={p} /></span>
                 {editable && (
-                  <span className="flex gap-1">
-                    <select aria-label={`Place ${p.name}`} value="" onChange={(ev) => move(p.id, ev.target.value)} className="max-w-40! py-1! text-xs!">
+                  <span className="flex gap-1 shrink-0 ml-auto">
+                    <select aria-label={`Place ${p.name}`} value="" onChange={(ev) => move(p.id, ev.target.value)} className="w-32! py-1! text-xs!">
                       <option value="">Place in…</option>
                       {t.entries.filter((e) => e.playerIds.length < cap).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
                     </select>
@@ -188,20 +213,51 @@ export function PlayersTab() {
           <div className="flex flex-wrap items-end gap-3">
             {kind === "team" && (
               <Field label="Number of teams (optional)" htmlFor="team-count">
-                <input id="team-count" type="number" min={1} value={teamCount} onChange={(e) => setTeamCount(e.target.value)} placeholder="auto" />
+                <input id="team-count" type="number" min={1} className="w-32!" value={teamCount} onChange={(e) => setTeamCount(e.target.value)} placeholder="auto" />
               </Field>
             )}
-            <div className="mb-4 flex gap-2">
+            <div className="mb-4 flex flex-wrap gap-2">
               <Button variant="secondary" disabled={busy || pool.length === 0} onClick={balance}>⚖️ Auto-balance the waiting players</Button>
+              {kind === "team" && t.entries.length >= 2 && (
+                <Button variant="secondary" disabled={busy} onClick={() => setConfirmRebalance(true)}>🔀 Rebalance all teams</Button>
+              )}
               {kind === "team" && <Button variant="secondary" disabled={busy} onClick={() => void save(t.players, [...t.entries, entryFor(t.config, uid("e"), [], `Team ${t.entries.length + 1}`)])}>＋ Empty team</Button>}
             </div>
           </div>
-          <p className="text-xs text-gray-500">Balancing pairs the strongest with the weakest{kind === "team" ? " and spreads ratings evenly across teams" : ""}.</p>
+          <p className="text-xs text-gray-500">
+            {kind === "double"
+              ? "Balancing pairs the strongest with the weakest."
+              : sport.specializations.length
+                ? `Balancing spreads each role (${sport.specializations.map((s) => s.name.toLowerCase()).join(", ")}) evenly first, then evens out ${sport.skills.length ? sport.skills.map((s) => s.name.toLowerCase()).join(" and ") : "ratings"} across teams. Rebalancing reshuffles everyone into the existing teams.`
+                : "Balancing spreads ratings evenly across teams. Rebalancing reshuffles everyone into the existing teams."}
+          </p>
         </Card>
       )}
+      <Modal
+        open={confirmRebalance}
+        title="Rebalance all teams?"
+        onClose={() => setConfirmRebalance(false)}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirmRebalance(false)}>Cancel</Button>
+            <Button onClick={rebalance}>Rebalance</Button>
+          </>
+        }
+      >
+        <p className="text-sm text-gray-700">
+          Everyone, including the waiting players, is reshuffled across your {t.entries.length} teams for the fairest split. Team names stay; any moves you made by hand are replaced.
+        </p>
+      </Modal>
 
       <Card>
-        <SectionTitle aside={<Badge tone="indigo">{t.players.length} {t.players.length === 1 ? "player" : "players"}</Badge>}>
+        <SectionTitle
+          aside={
+            <span className="flex flex-wrap gap-2 justify-end">
+              {report && <BalanceBadge report={report} />}
+              <Badge tone="indigo">{t.players.length} {t.players.length === 1 ? "player" : "players"}</Badge>
+            </span>
+          }
+        >
           {kind === "single" ? "Players" : kind === "double" ? "Pairs" : "Teams"}
         </SectionTitle>
         {t.entries.length === 0 ? (

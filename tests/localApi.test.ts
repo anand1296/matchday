@@ -403,3 +403,85 @@ describe("roles: who may create tournaments", () => {
     await rejects(boss.setRole(me.id, "user"), "invalid");
   });
 });
+
+describe("organisers add registered players", () => {
+  const setup = async () => {
+    const w = world();
+    const boss = w.make();
+    await boss.signUp({ name: "Boss", username: "boss", dob: "1990-01-01", password: PW, sports: [] });
+    const others = w.make();
+    await others.signUp({ name: "Rohit Keeper", username: "rohit_k", dob: "1990-01-01", password: PW, sports: [{ sportId: "cricket", rating: 0, specialization: "wicket-keeper", skills: { batting: 8, bowling: 3 } }] });
+    await others.signUp({ name: "Bumrah Fan", username: "bowls_fast", dob: "1990-01-01", password: PW, sports: [{ sportId: "cricket", rating: 0, specialization: "bowler", skills: { batting: 3, bowling: 9 } }] });
+    await others.signUp({ name: "Casual Carl", username: "carl", dob: "1990-01-01", password: PW, sports: [] });
+    await boss.signIn("boss", PW);
+    const cricket = sport("cricket");
+    const created = await boss.createTournament({
+      name: "Box Cricket",
+      sportId: "cricket",
+      description: "",
+      config: { ...defaultConfigFor(cricket, "team"), teamSize: 5 },
+      registrationDeadline: deadline(w.clock, 24),
+      maxEntries: null,
+    });
+    const people = await boss.listPeople();
+    const idOf = (username: string) => people.find((p) => p.username === username)!.id;
+    return { w, boss, others, id: created.id, idOf };
+  };
+
+  it("allows a 5-a-side cricket tournament", async () => {
+    const { boss, id } = await setup();
+    assert.equal((await boss.getTournament(id)).config.teamSize, 5);
+  });
+
+  it("searches people by name or username, usernames that start with the query first", async () => {
+    const { boss, id } = await setup();
+    assert.deepEqual((await boss.listCandidates(id, "")).map((c) => c.username).sort(), ["boss", "bowls_fast", "carl", "rohit_k"]);
+    assert.deepEqual((await boss.listCandidates(id, "@ro")).map((c) => c.username), ["rohit_k"]);
+    assert.deepEqual((await boss.listCandidates(id, "fan")).map((c) => c.username), ["bowls_fast"]);
+    const keeper = (await boss.listCandidates(id, "rohit"))[0];
+    assert.equal(keeper.specialization, "wicket-keeper");
+    assert.deepEqual(keeper.skills, { batting: 8, bowling: 3 });
+    assert.equal(keeper.rating, 5.5);
+    assert.equal((await boss.listCandidates(id, "carl"))[0].rating, null);
+  });
+
+  it("adds them linked to their accounts with role and ratings, skipping anyone already in", async () => {
+    const { boss, id, idOf } = await setup();
+    const view = await boss.addPlayers(id, [idOf("rohit_k"), idOf("bowls_fast"), idOf("rohit_k")]);
+    assert.equal(view.players.length, 2);
+    const rohit = view.players.find((p) => p.username === "rohit_k")!;
+    assert.equal(rohit.userId, idOf("rohit_k"));
+    assert.equal(rohit.specialization, "wicket-keeper");
+    assert.equal(rohit.rating, 5.5);
+    assert.equal(view.entries.length, 0, "team tournaments: added players wait in the pool to be balanced");
+    const again = await boss.addPlayers(id, [idOf("rohit_k"), idOf("carl")]);
+    assert.equal(again.players.length, 3);
+    assert.deepEqual((await boss.listCandidates(id, "")).map((c) => c.username), ["boss"], "people already in aren't offered again");
+  });
+
+  it("is for organisers only, and only before the draw", async () => {
+    const { boss, others, id, idOf } = await setup();
+    await others.signIn("carl", PW);
+    await rejects(others.listCandidates(id, ""), "forbidden");
+    await rejects(others.addPlayers(id, [idOf("carl")]), "forbidden");
+    await boss.signIn("boss", PW);
+    await rejects(boss.addPlayers(id, []), "invalid");
+    await rejects(boss.addPlayers(id, ["u_nobody"]), "not_found");
+  });
+
+  it("checks guests' roles and skills, and works the rating out from the skills", async () => {
+    const { boss, id } = await setup();
+    const guest = (patch: object) => ({ id: "g1", userId: null, username: null, name: "Guest", rating: null, joinedAt: new Date().toISOString(), ...patch });
+    await rejects(boss.saveRoster(id, { players: [guest({ specialization: "goalkeeper" })], entries: [] }), "invalid");
+    await rejects(boss.saveRoster(id, { players: [guest({ skills: { batting: 7 } })], entries: [] }), "invalid");
+    await rejects(boss.saveRoster(id, { players: [guest({ skills: { batting: 7, bowling: 11 } })], entries: [] }), "invalid");
+    const view = await boss.saveRoster(id, { players: [guest({ specialization: "all-rounder", skills: { batting: 7, bowling: 6 } })], entries: [] });
+    assert.equal(view.players[0].rating, 6.5);
+  });
+
+  it("doesn't let a roster edit attach someone's account to a guest", async () => {
+    const { boss, id, idOf } = await setup();
+    const view = await boss.saveRoster(id, { players: [{ id: "g1", userId: idOf("carl"), username: "carl", name: "Fake Carl", rating: null, joinedAt: new Date().toISOString() }], entries: [] });
+    assert.equal(view.players[0].userId, null);
+  });
+});

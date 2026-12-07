@@ -8,10 +8,21 @@ export interface Toast {
 
 const store = createStore<Toast[]>([]);
 let counter = 0;
+/** At most this many at once: a burst (adding many players) shouldn't bury the page. */
+export const MAX_TOASTS = 3;
 
 export function toast(kind: Toast["kind"], text: string): void {
   const id = ++counter;
-  store.set((list) => [...list, { id, kind, text }]);
+  store.set((list) => {
+    // The same message again just moves to the end instead of stacking up.
+    const next = [...list.filter((t) => t.text !== text), { id, kind, text }];
+    // Drop the oldest, but keep errors over successes when trimming.
+    while (next.length > MAX_TOASTS) {
+      const oldestInfo = next.findIndex((t) => t.kind !== "error");
+      next.splice(oldestInfo >= 0 && oldestInfo < next.length - 1 ? oldestInfo : 0, 1);
+    }
+    return next;
+  });
   setTimeout(() => dismiss(id), kind === "error" ? 6000 : 3500);
 }
 
@@ -22,3 +33,6 @@ export function dismiss(id: number): void {
 }
 
 export const useToasts = () => useStore(store, (s) => s);
+
+/** The toasts showing now (for tests). */
+export const peekToasts = () => store.get();

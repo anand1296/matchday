@@ -36,6 +36,29 @@ interface Db {
 const KEY = "matchday:local:v1";
 
 /** The same rules as the Go API, running against localStorage so the app works without a server. */
+/** A person's rating, role and skill ratings for one sport, from their profile. */
+function profileFor(sport: SportDef, user: User): Pick<Player, "rating" | "specialization" | "skills"> {
+  const mine = user.sports.find((s) => s.sportId === sport.id);
+  if (!mine) return { rating: null, specialization: null, skills: null };
+  const r = normaliseRating(sport, mine);
+  return { rating: r.rating, specialization: r.specialization ?? null, skills: r.skills ?? null };
+}
+
+/** Checks a roster player's role and skills against the sport; the overall rating follows the skills. */
+function checkProfile(sport: SportDef, p: Player): Player {
+  if (p.specialization && !sport.specializations.some((s) => s.id === p.specialization)) {
+    throw new ApiError(`${p.name} has a role ${sport.name} doesn't have.`, "invalid");
+  }
+  if (p.rating !== null && (p.rating < 1 || p.rating > 10)) throw new ApiError("Ratings are between 1 and 10.", "invalid");
+  if (!p.skills || Object.keys(p.skills).length === 0) return { ...p, skills: null };
+  if (!sport.skills.length) throw new ApiError(`${sport.name} has no separate skill ratings.`, "invalid");
+  const values = sport.skills.map((s) => p.skills![s.id]);
+  if (values.some((v) => !Number.isInteger(v) || v < 1 || v > 10) || Object.keys(p.skills).length !== sport.skills.length) {
+    throw new ApiError(`${p.name}: rate each skill from 1 to 10.`, "invalid");
+  }
+  return { ...p, rating: Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 };
+}
+
 export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = localStorage, now: () => number = Date.now): Api {
   const read = (): Db => {
     try {
@@ -436,13 +459,12 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
       if (!registrationOpen(t)) throw new ApiError("Registration is closed for this tournament.", "closed", 409);
       if (t.players.some((p) => p.userId === user.id)) throw new ApiError("You've already joined.", "conflict", 409);
       const sport = allSports(db).find((s) => s.id === t.sportId)!;
-      const mine = user.sports.find((s) => s.sportId === t.sportId);
       const player: Player = {
         id: uid("p"),
         userId: user.id,
         username: user.username,
         name: user.name,
-        rating: mine ? normaliseRating(sport, mine).rating : null,
+        ...profileFor(sport, user),
         joinedAt: new Date(now()).toISOString(),
       };
       const full = () => {
@@ -485,6 +507,13 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
       if (t.status !== "registration") throw new ApiError("The draw has been made; the roster is locked.", "locked", 409);
       const playerIds = new Set(roster.players.map((p) => p.id));
       if (playerIds.size !== roster.players.length) throw new ApiError("Duplicate player ids.", "invalid");
+      const sport = allSports(db).find((s) => s.id === t.sportId)!;
+      const existing = new Map(t.players.map((p) => [p.id, p]));
+      // Guests belong to the organiser; accounts keep their own identity (as on the server).
+      const players = roster.players.map((p) => {
+        const old = existing.get(p.id);
+        return checkProfile(sport, { ...p, userId: old?.userId ?? null, username: old?.username ?? null });
+      });
       const placed = new Set<string>();
       for (const e of roster.entries) {
         for (const pid of e.playerIds) {
@@ -493,7 +522,50 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
           placed.add(pid);
         }
       }
-      return save(db, { ...t, players: roster.players, entries: roster.entries });
+      return save(db, { ...t, players, entries: roster.entries });
+    },
+
+    async listCandidates(id, query) {
+      const db = read();
+      const t = find(db, id);
+      requireAdmin(db, t);
+      const q = query.trim().replace(/^@/, "").toLowerCase();
+      if (q.length > 40) throw new ApiError("Search for up to 40 characters.", "invalid");
+      const sport = allSports(db).find((s) => s.id === t.sportId)!;
+      const inIt = new Set(t.players.map((p) => p.userId).filter(Boolean));
+      return db.users
+        .filter((u) => !inIt.has(u.id) && (u.username.includes(q) || u.name.toLowerCase().includes(q)))
+        .sort((a, b) => Number(b.username.startsWith(q)) - Number(a.username.startsWith(q)) || a.name.localeCompare(b.name))
+        .slice(0, 20)
+        .map((u) => {
+          const profile = profileFor(sport, u);
+          return { id: u.id, name: u.name, username: u.username, rating: profile.rating, specialization: profile.specialization ?? null, skills: profile.skills ?? null };
+        });
+    },
+
+    async addPlayers(id, userIds) {
+      const db = read();
+      const t = find(db, id);
+      requireAdmin(db, t);
+      if (t.status !== "registration") throw new ApiError("The draw has been made; the roster is locked.", "locked", 409);
+      if (userIds.length === 0 || userIds.length > 100) throw new ApiError("Choose between 1 and 100 people.", "invalid");
+      const sport = allSports(db).find((s) => s.id === t.sportId)!;
+      const already = new Set(t.players.map((p) => p.userId).filter(Boolean));
+      const players = [...t.players];
+      const entries = [...t.entries];
+      for (const userId of userIds) {
+        if (already.has(userId)) continue;
+        already.add(userId);
+        const u = db.users.find((x) => x.id === userId);
+        if (!u) throw new ApiError("One of those people no longer has an account.", "not_found", 404);
+        const player: Player = { id: uid("p"), userId: u.id, username: u.username, name: u.name, ...profileFor(sport, u), joinedAt: new Date(now()).toISOString() };
+        players.push(player);
+        if (t.config.kind === "single") entries.push({ id: uid("e"), name: u.name, playerIds: [player.id], seed: null, group: null });
+      }
+      if (t.maxEntries !== null && entries.length > t.maxEntries) {
+        throw new ApiError(`Only ${Math.max(0, t.maxEntries - t.entries.length)} more can join this tournament.`, "full", 409);
+      }
+      return save(db, { ...t, players, entries });
     },
 
     async startDraw(id, draw: DrawInput) {

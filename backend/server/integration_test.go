@@ -186,6 +186,60 @@ func TestTournamentLifecycle(t *testing.T) {
 		t.Fatalf("superadmin listing people = %d", code)
 	}
 
+	// A 5-a-side cricket tournament: the organiser finds registered people and adds them, linked
+	// to their accounts; a guest's role and skills are checked and the rating worked out from them.
+	var box tv
+	if code := admin.call("POST", "/tournaments", map[string]any{
+		"name": "Box Cricket", "sportId": "cricket", "description": "", "maxEntries": nil,
+		"registrationDeadline": time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339),
+		"config":               map[string]any{"kind": "team", "format": "league", "teamSize": 5},
+	}, &box); code != http.StatusCreated {
+		t.Fatalf("create 5-a-side cricket = %d", code)
+	}
+	boxPath := "/tournaments/" + box.ID
+	var found []struct{ ID, Username string }
+	if code := admin.call("GET", boxPath+"/candidates?q=plr", nil, &found); code != http.StatusOK || len(found) == 0 {
+		t.Fatalf("candidates = %d (%d found)", code, len(found))
+	}
+	if code := p1.call("GET", boxPath+"/candidates?q=", nil, nil); code != http.StatusForbidden {
+		t.Errorf("player searching candidates = %d, want 403", code)
+	}
+	ids := []string{}
+	for _, f := range found {
+		ids = append(ids, f.ID)
+	}
+	var withPlayers tv
+	if code := admin.call("POST", boxPath+"/players", map[string]any{"userIds": append(ids, ids[0])}, &withPlayers); code != http.StatusOK || len(withPlayers.Players) != len(ids) {
+		t.Errorf("add players = %d, %d players (want %d, duplicates skipped)", code, len(withPlayers.Players), len(ids))
+	}
+	if code := p1.call("POST", boxPath+"/players", map[string]any{"userIds": ids}, nil); code != http.StatusForbidden {
+		t.Errorf("player adding players = %d, want 403", code)
+	}
+	var again []struct{ ID string }
+	if admin.call("GET", boxPath+"/candidates?q=plr", nil, &again); len(again) != 0 {
+		t.Errorf("people already in are still offered: %d", len(again))
+	}
+	guest := func(skills map[string]int, role string) map[string]any {
+		return map[string]any{"players": []map[string]any{{"id": "g1", "name": "Guest", "rating": nil, "specialization": role, "skills": skills, "joinedAt": time.Now().UTC()}}, "entries": []any{}}
+	}
+	if code := admin.call("PUT", boxPath+"/roster", guest(map[string]int{"batting": 7}, "bowler"), nil); code != http.StatusBadRequest {
+		t.Errorf("guest missing a skill = %d, want 400", code)
+	}
+	if code := admin.call("PUT", boxPath+"/roster", guest(map[string]int{"batting": 7, "bowling": 6}, "goalkeeper"), nil); code != http.StatusBadRequest {
+		t.Errorf("guest with a football role = %d, want 400", code)
+	}
+	var guestView struct {
+		Players []struct {
+			Rating         *float64       `json:"rating"`
+			Specialization *string        `json:"specialization"`
+			Skills         map[string]int `json:"skills"`
+		} `json:"players"`
+	}
+	if code := admin.call("PUT", boxPath+"/roster", guest(map[string]int{"batting": 7, "bowling": 6}, "all-rounder"), &guestView); code != http.StatusOK ||
+		len(guestView.Players) != 1 || guestView.Players[0].Rating == nil || *guestView.Players[0].Rating != 6.5 || guestView.Players[0].Skills["bowling"] != 6 {
+		t.Errorf("guest with role and skills = %d %+v", code, guestView.Players)
+	}
+
 	// Create a 3-player Swiss chess tournament.
 	var created tv
 	code := admin.call("POST", "/tournaments", map[string]any{

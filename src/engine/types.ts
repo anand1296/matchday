@@ -129,6 +129,10 @@ export interface Player {
   username: string | null;
   name: string;
   rating: number | null;
+  /** Role for sports that have them (cricket: batsman, bowler, all-rounder, wicket-keeper). */
+  specialization?: string | null;
+  /** Per-skill ratings for sports that have them (cricket: batting, bowling), 1-10. */
+  skills?: Record<string, number> | null;
   joinedAt: string;
 }
 

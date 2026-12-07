@@ -320,7 +320,7 @@
     "tagline": "Bat, bowl, field, argue about the weather.",
     "description": "Bat-and-ball team sport. The side with more runs wins; ties and no-results are possible in leagues.",
     "participantKinds": ["team"],
-    "teamSize": { "min": 6, "max": 15, "default": 11 },
+    "teamSize": { "min": 3, "max": 15, "default": 11 },
     "teamMode": "direct",
     "formats": ["league", "knockout", "groups_knockout"],
     "scoring": { "kind": "score", "allowDraw": true, "unit": "runs" },

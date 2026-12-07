@@ -18,12 +18,15 @@ type Admin struct {
 
 // Player is someone taking part; UserID is nil for guests an organiser added by hand.
 type Player struct {
-	ID       string    `json:"id"`
-	UserID   *string   `json:"userId"`
-	Username *string   `json:"username"`
-	Name     string    `json:"name"`
-	Rating   *float64  `json:"rating"`
-	JoinedAt time.Time `json:"joinedAt"`
+	ID       string   `json:"id"`
+	UserID   *string  `json:"userId"`
+	Username *string  `json:"username"`
+	Name     string   `json:"name"`
+	Rating   *float64 `json:"rating"`
+	// Specialization and Skills are set for sports that define them (cricket roles, batting/bowling).
+	Specialization *string        `json:"specialization"`
+	Skills         map[string]int `json:"skills"`
+	JoinedAt       time.Time      `json:"joinedAt"`
 }
 
 // Entry is one participant in the draw: a player, a pair or a team.
@@ -158,15 +161,22 @@ func LoadTournament(ctx context.Context, q DBTX, id string, lock bool) (*Tournam
 		return nil, err
 	}
 
-	rows, err = q.QueryContext(ctx, `SELECT id, user_id, username, name, rating::float8, joined_at FROM players WHERE tournament_id = $1 ORDER BY joined_at, id`, id)
+	rows, err = q.QueryContext(ctx, `SELECT id, user_id, username, name, rating::float8, specialization, skills, joined_at FROM players WHERE tournament_id = $1 ORDER BY joined_at, id`, id)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var p Player
-		if err := rows.Scan(&p.ID, &p.UserID, &p.Username, &p.Name, &p.Rating, &p.JoinedAt); err != nil {
+		var skills []byte
+		if err := rows.Scan(&p.ID, &p.UserID, &p.Username, &p.Name, &p.Rating, &p.Specialization, &skills, &p.JoinedAt); err != nil {
 			rows.Close()
 			return nil, err
+		}
+		if len(skills) > 0 {
+			if err := json.Unmarshal(skills, &p.Skills); err != nil {
+				rows.Close()
+				return nil, err
+			}
 		}
 		t.Players = append(t.Players, p)
 	}
@@ -285,8 +295,9 @@ func ReplaceRoster(ctx context.Context, q DBTX, id string, players []Player, ent
 	}
 	for _, p := range players {
 		if _, err := q.ExecContext(ctx,
-			`INSERT INTO players (id, tournament_id, user_id, username, name, rating, joined_at) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-			p.ID, id, p.UserID, p.Username, p.Name, p.Rating, p.JoinedAt); err != nil {
+			`INSERT INTO players (id, tournament_id, user_id, username, name, rating, specialization, skills, joined_at)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)`,
+			p.ID, id, p.UserID, p.Username, p.Name, p.Rating, p.Specialization, skillsJSON(p.Skills), p.JoinedAt); err != nil {
 			if isUniqueViolation(err) {
 				return ErrConflict
 			}
@@ -358,4 +369,13 @@ func ReplaceDraw(ctx context.Context, q DBTX, id string, entries []Entry, matche
 		}
 	}
 	return UpsertMatches(ctx, q, id, matches)
+}
+
+// skillsJSON stores per-skill ratings as JSON, or NULL when there are none.
+func skillsJSON(skills map[string]int) any {
+	if len(skills) == 0 {
+		return nil
+	}
+	b, _ := json.Marshal(skills)
+	return string(b)
 }

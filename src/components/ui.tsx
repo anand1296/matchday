@@ -31,8 +31,12 @@ export function Button({
   );
 }
 
-export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cx("bg-white/90 backdrop-blur border border-gray-100 shadow-sm rounded-2xl p-5", className)}>{children}</section>;
+export function Card({ className, children, "data-testid": testId }: { className?: string; children: ReactNode; "data-testid"?: string }) {
+  return (
+    <section data-testid={testId} className={cx("bg-white/90 backdrop-blur border border-gray-100 shadow-sm rounded-2xl p-5", className)}>
+      {children}
+    </section>
+  );
 }
 
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {

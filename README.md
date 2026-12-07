@@ -31,6 +31,8 @@ It grew out of **Team Balancer**, which is still here: the original team balance
 
 ### People
 - **Join and withdraw before a deadline.** Players self-register; the organiser can add guests, edit, move, rename teams, auto-balance and remove anyone.
+- **Add registered players.** Organisers search people by name or username and add several at once. They're linked to their accounts, so the tournament shows up for them, and their rating (and cricket role, batting and bowling) comes from their profile.
+- **Role-aware team balancing.** Choose a number of teams and auto-balance: for cricket, keepers, bowlers, all-rounders and batsmen are spread evenly first, then batting, bowling and overall strength are evened out (a swap search over several restarts; 20 players into 4 teams usually lands within 0.2 of each other's average). Each team shows its average, skill averages and role mix, with an "evenly matched" verdict, and **Rebalance all teams** reshuffles everyone into the existing teams.
 - **Organisers** (the creator plus co-organisers) are the only ones who change scores. Everyone else gets a read-only view of rules, draw, fixtures and standings, with their own matches highlighted.
 - **Registration** needs **name, username, password and date of birth**. Email and phone are optional. Nothing else is collected and nothing is used for anything other than running tournaments.
 - **Per-sport self-ratings** (1 to 10) that feed seeding and team balancing. Cricket adds a **specialization** (batsman, bowler, all-rounder, wicket-keeper) and **per-skill ratings** (batting, bowling).

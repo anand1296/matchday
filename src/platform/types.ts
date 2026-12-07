@@ -14,6 +14,16 @@ export type Role = "user" | "admin" | "superadmin";
 
 export const canCreateTournaments = (user: { role: Role } | null | undefined): boolean => user?.role === "admin" || user?.role === "superadmin";
 
+/** A registered person an organiser can add to a tournament, with their ratings for its sport. */
+export interface Candidate {
+  id: string;
+  name: string;
+  username: string;
+  rating: number | null;
+  specialization: string | null;
+  skills: Record<string, number> | null;
+}
+
 export interface PersonSummary {
   id: string;
   name: string;
@@ -171,6 +181,10 @@ export interface Api {
   join(id: string, options: JoinOptions): Promise<TournamentView>;
   withdraw(id: string): Promise<TournamentView>;
   saveRoster(id: string, roster: RosterInput): Promise<TournamentView>;
+  /** Organisers: registered people matching `query` who aren't in the tournament yet (up to 20). */
+  listCandidates(id: string, query: string): Promise<Candidate[]>;
+  /** Organisers, before the draw: add registered people, linked to their accounts and profile ratings. */
+  addPlayers(id: string, userIds: string[]): Promise<TournamentView>;
   startDraw(id: string, draw: DrawInput): Promise<TournamentView>;
   saveMatches(id: string, patch: MatchPatch): Promise<TournamentView>;
 }
