@@ -88,7 +88,7 @@ test("invite on a phone opens the share sheet with the time, place and link", as
   await context.addInitScript(`Object.defineProperty(navigator, "share", { configurable: true, value: (data) => { window.__shared = data; return Promise.resolve(); } });`);
   const page = await context.newPage();
   await createTimedTournament(page);
-  await page.getByTestId("share-invite").tap();
+  await page.getByTestId("share-invite").first().tap();
   const shared = (await page.evaluate("window.__shared")) as { title: string; text: string; url: string };
   expect(shared.title).toBe("Friday TT Doubles");
   expect(shared.url).toMatch(/\/t\/[a-z0-9]+$/);
@@ -104,8 +104,8 @@ test("invite on a computer copies the message and link", async ({ browser }) => 
   await context.addInitScript(`Object.defineProperty(navigator, "share", { configurable: true, value: undefined });`);
   const page = await context.newPage();
   await createTimedTournament(page);
-  await expect(page.getByTestId("share-invite")).toHaveText(/Invite players/);
-  await page.getByTestId("share-invite").click();
+  await expect(page.getByTestId("share-invite").first()).toHaveText(/Invite players/);
+  await page.getByTestId("share-invite").first().click();
   await expect(page.getByText("Invite copied")).toBeVisible();
   const copied = (await page.evaluate("navigator.clipboard.readText()")) as string;
   expect(copied).toContain('Join "Friday TT Doubles" on Matchday');

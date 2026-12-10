@@ -34,3 +34,8 @@ export async function startWizard(page: Page, game: string) {
 }
 
 export const next = (page: Page) => page.getByRole("button", { name: /Next →/ }).click();
+
+/** On the Players tab: switch the "Add players" card to adding people without an account. */
+export async function addingGuests(page: Page) {
+  await page.getByRole("radio", { name: "No account" }).click();
+}

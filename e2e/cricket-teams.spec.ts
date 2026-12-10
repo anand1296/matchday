@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PASSWORD, next, signIn, signOut, signUp, startWizard } from "./helpers.ts";
+import { PASSWORD, next, signIn, signOut, signUp, startWizard, addingGuests } from "./helpers.ts";
 
 type Role = "Batsman" | "Bowler" | "All-rounder" | "Wicket-keeper";
 
@@ -53,7 +53,7 @@ test("5-a-side cricket: add registered players and guests, balance 20 into 4 tea
   await page.getByRole("tab", { name: /^Teams/ }).click();
 
   // Find and add the registered players in one go; their roles come from their profiles.
-  const finder = page.getByTestId("add-registered");
+  const finder = page.getByTestId("add-registered"); // "Has an account" is the default
   await finder.getByLabel("Search by name or username").fill("5");
   for (const [name] of registered) await finder.getByLabel(`Select ${name}`).check();
   await finder.getByRole("button", { name: "Add 4 players" }).click();
@@ -62,6 +62,7 @@ test("5-a-side cricket: add registered players and guests, balance 20 into 4 tea
   await expect(pool.filter({ hasText: "Rohit Kumar" })).toContainText("Wicket-keeper");
   await expect(finder.getByLabel("Select Rohit Kumar")).toHaveCount(0); // already in: not offered again
 
+  await addingGuests(page);
   // 16 guests with roles and skills: 2 more keepers, 5 bowlers, 5 all-rounders, 4 batsmen.
   const guests: [Role, number, number][] = [
     ["Wicket-keeper", 5, 2], ["Wicket-keeper", 7, 1],
@@ -110,5 +111,5 @@ test("5-a-side cricket: add registered players and guests, balance 20 into 4 tea
   // A registered player sees they're in, and which team, without having joined themselves.
   await signIn(page, "jasprit_r5");
   await page.goto(url);
-  await expect(page.getByText(/You're in, playing for/)).toBeVisible();
+  await expect(page.getByTestId("my-entry")).toContainText(/You're in, playing with/);
 });

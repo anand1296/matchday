@@ -119,7 +119,7 @@ export function Segmented<T extends string | number>({
           aria-checked={o.value === value}
           disabled={o.disabled}
           onClick={() => onChange(o.value)}
-          className={cx("px-3 py-1.5 rounded-lg text-sm font-medium", o.value === value ? "bg-white text-emerald-700 shadow-sm" : "text-gray-600 hover:text-gray-900")}
+          className={cx("px-3 py-1.5 rounded-lg text-sm font-medium", o.value === value ? "bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-300" : "text-gray-600 hover:text-gray-900")}
         >
           {o.label}
         </button>

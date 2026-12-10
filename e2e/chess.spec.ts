@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { next, signIn, signOut, signUp, startWizard } from "./helpers.ts";
+import { next, signIn, signOut, signUp, startWizard, addingGuests } from "./helpers.ts";
 
 /** Use case 2a: an individual Swiss chess tournament, with a withdrawal before the deadline. */
 test("chess Swiss: join, withdraw, pair rounds, enter results, final standings", async ({ page }) => {
@@ -88,6 +88,7 @@ test("chess teams: four boards, colours alternate, board points decide the match
 
   // Organiser adds 8 guest players and balances them into two teams.
   await page.goto(`${url}/players`);
+  await addingGuests(page);
   for (let i = 1; i <= 8; i++) {
     await page.getByLabel("Name", { exact: true }).fill(`Player ${i}`);
     await page.getByLabel(/Rating/).fill(String(i));

@@ -36,10 +36,12 @@ test("table tennis team tournament: create, join, draw, score, crown a champion"
     await signUp(page, name, username);
     await page.goto(tournamentUrl);
     if (mode === "new") {
+      await page.getByTestId("join-new").click();
       await page.getByLabel(/Team name/).fill(team);
     } else {
-      await page.getByLabel(/Join an existing team/).check();
-      await page.getByLabel("Choose a team").selectOption({ label: `${team} (1/3)` });
+      await page.getByTestId("join-existing").click();
+      const option = page.getByLabel("Choose a team").locator("option", { hasText: `${team} (1/3)` });
+      await page.getByLabel("Choose a team").selectOption((await option.getAttribute("value"))!);
     }
     await page.getByRole("button", { name: /^Join/ }).click();
     await expect(page.getByText(/You're in/).first()).toBeVisible();

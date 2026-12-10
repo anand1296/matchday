@@ -4,6 +4,8 @@ import { computeProgress } from "../../engine/lifecycle.ts";
 import { formatDateTime, plural } from "../../lib/format.ts";
 import { formatSchedule } from "../../lib/schedule.ts";
 import { JoinPanel } from "./JoinPanel.tsx";
+import { MyMatches } from "./MyMatches.tsx";
+import { NextSteps } from "./NextSteps.tsx";
 import { useTournamentCtx } from "./context.tsx";
 
 export function Podium({ podium }: { podium: (string | null)[] }) {
@@ -39,6 +41,8 @@ export function OverviewTab() {
           <Podium podium={progress.podium.length ? progress.podium : [progress.champion]} />
         </Card>
       )}
+      {t.viewer.isAdmin && <NextSteps />}
+      <MyMatches />
       {t.status !== "completed" && <JoinPanel />}
       <div className="grid md:grid-cols-2 gap-5">
         <Card>
@@ -61,9 +65,9 @@ export function OverviewTab() {
             <dt className="text-gray-500">Scoring</dt>
             <dd>{describeScoring(t.config.scoring)}</dd>
             <dt className="text-gray-500">Entered</dt>
-            <dd>
-              {plural(t.entries.length, unit)}
-              {t.maxEntries ? ` of ${t.maxEntries}` : ""}
+            <dd data-testid="entered">
+              {t.config.kind === "single" ? plural(t.entries.length, unit) : `${plural(t.players.length, "player")} · ${plural(t.entries.length, unit)}`}
+              {t.maxEntries ? ` (max ${t.maxEntries} ${unit}s)` : ""}
             </dd>
             {t.startsAt && (
               <>
