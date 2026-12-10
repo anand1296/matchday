@@ -126,6 +126,7 @@ test(`demo (${MODE})`, async () => {
   // Players
   await d.click(page.getByRole("tab", { name: "Players" }), 500);
   await d.caption("Add players, or share the link so they can join themselves", 900);
+  await d.click(page.getByRole("radio", { name: "No account" }), 400);
   for (const [name, rating] of [["Asha", "1820"], ["Ravi", "1745"], ["Meera", "1690"], ["Kabir", "1610"]]) {
     await d.type(page.getByLabel("Name", { exact: true }), name, 35);
     await page.getByLabel(/Rating/).fill(rating);

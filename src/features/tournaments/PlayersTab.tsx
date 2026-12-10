@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { Badge, Button, Card, EmptyState, Field, Modal, SectionTitle } from "../../components/ui.tsx";
-import { balanceReport, type BalanceOptions } from "../../engine/balance.ts";
-import { drawReadiness, generateDraw, maxPlayersPerEntry } from "../../engine/lifecycle.ts";
-import { autoBalance, entryFor, movePlayer, rebalanceAll, removePlayer, unassignedPlayers } from "../../engine/roster.ts";
+import { Badge, Button, Card, EmptyState, Field, Modal, SectionTitle, Segmented } from "../../components/ui.tsx";
+import { balanceReport } from "../../engine/balance.ts";
+import { drawReadiness, maxPlayersPerEntry } from "../../engine/lifecycle.ts";
+import { entryCapacityLeft, entryFor, movePlayer, rebalanceAll, removePlayer, unassignedPlayers } from "../../engine/roster.ts";
 import type { Entry, Player } from "../../engine/types.ts";
 import { rngFromString } from "../../engine/util.ts";
 import { uid } from "../../lib/ids.ts";
@@ -10,17 +10,17 @@ import { getApi } from "../../state/session.ts";
 import { toast, toastError } from "../../state/toast.ts";
 import { useTournamentCtx } from "./context.tsx";
 import { AddGuest, AddRegisteredPlayers, BalanceBadge, PlayerDetails, TeamSummary, type GuestInput } from "./RosterTools.tsx";
+import { useRosterActions } from "./useRosterActions.ts";
 
 export function PlayersTab() {
   const { t, sport, setView, playerName } = useTournamentCtx();
   const admin = t.viewer.isAdmin;
   const editable = admin && t.status === "registration";
   const kind = t.config.kind;
-  const [busy, setBusy] = useState(false);
+  const { busy, setBusy, save, autoGroup, placeWaiting, draw, balanceOptions } = useRosterActions();
   const [teamCount, setTeamCount] = useState("");
   const [confirmRebalance, setConfirmRebalance] = useState(false);
-  // Sports with roles (cricket) spread each role across teams and even out every skill, not just the total.
-  const balanceOptions = useMemo<BalanceOptions>(() => ({ roles: sport.specializations.map((s) => s.id), skills: sport.skills.map((s) => s.id) }), [sport]);
+  const [adding, setAdding] = useState<"registered" | "guest">("registered");
   const report = useMemo(() => {
     if (kind !== "team" || t.entries.length < 2) return null;
     const byId = new Map(t.players.map((p) => [p.id, p]));
@@ -30,18 +30,6 @@ export function PlayersTab() {
   const problems = drawReadiness(t.config, t.entries, t.players);
   const noun = kind === "double" ? "pair" : "team";
   const cap = maxPlayersPerEntry(t.config);
-
-  const save = async (players: Player[], entries: Entry[], message?: string) => {
-    setBusy(true);
-    try {
-      setView(await getApi().saveRoster(t.id, { players, entries }));
-      if (message) toast("success", message);
-    } catch (error) {
-      toastError(error);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const addGuest = async (guest: GuestInput) => {
     const player: Player = { id: uid("p"), userId: null, username: null, ...guest, joinedAt: new Date().toISOString() };
@@ -92,8 +80,7 @@ export function PlayersTab() {
       const problem = sizeProblem(pool.length, count);
       if (problem) return toastError(new Error(problem));
     }
-    const entries = autoBalance(t.config, t.players, t.entries, rngFromString(`${t.id}:${t.players.length}:${Date.now()}`), () => uid("e"), count, balanceOptions);
-    void save(t.players, entries, kind === "double" ? "Pairs balanced" : "Teams balanced");
+    void autoGroup(count);
   };
 
   const rebalance = () => {
@@ -102,19 +89,6 @@ export function PlayersTab() {
     if (problem) return toastError(new Error(problem));
     const entries = rebalanceAll(t.config, t.players, t.entries, rngFromString(`${t.id}:${Date.now()}`), balanceOptions);
     void save(t.players, entries, "Teams rebalanced");
-  };
-
-  const draw = async () => {
-    setBusy(true);
-    try {
-      const out = generateDraw(t.config, t.entries, t.players, `${t.id}:${t.players.length}:${t.entries.length}`);
-      setView(await getApi().startDraw(t.id, { entries: out.entries, matches: out.matches }));
-      toast("success", "Draw made. Fixtures are live!");
-    } catch (error) {
-      toastError(error);
-    } finally {
-      setBusy(false);
-    }
   };
 
   const entryList = (
@@ -147,10 +121,10 @@ export function PlayersTab() {
                     <span>{p?.name}{p && <PlayerDetails sport={sport} player={p} />}</span>
                     {editable && (
                       <span className="flex gap-1 shrink-0 ml-auto">
-                        <select aria-label={`Move ${p?.name}`} value="" onChange={(ev) => move(pid, ev.target.value)} className="w-28! py-1! text-xs!">
+                        <select aria-label={`Move ${p?.name}`} value="" onChange={(ev) => ev.target.value && move(pid, ev.target.value === "__waiting" ? "" : ev.target.value)} className="w-28! py-1! text-xs!">
                           <option value="">Move…</option>
-                          <option value="">Unassign</option>
-                          {t.entries.filter((x) => x.id !== e.id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                          <option value="__waiting">Back to waiting</option>
+                          {t.entries.filter((x) => x.id !== e.id && entryCapacityLeft(t.config, x) > 0).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                         </select>
                         <Button size="sm" variant="ghost" onClick={() => void save(...rosterWithout(pid))}>✕</Button>
                       </span>
@@ -182,8 +156,24 @@ export function PlayersTab() {
 
   return (
     <div className="grid gap-5">
-      {editable && <AddRegisteredPlayers tournamentId={t.id} sport={sport} busy={busy} onAdd={addRegistered} />}
-      {editable && <AddGuest sport={sport} busy={busy} onAdd={addGuest} />}
+      {editable && (
+        <Card>
+          <SectionTitle>Add players</SectionTitle>
+          <div className="mb-3">
+            <Segmented
+              label="Who are you adding?"
+              value={adding}
+              onChange={setAdding}
+              options={[
+                { value: "registered", label: "Has an account" },
+                { value: "guest", label: "No account" },
+              ]}
+            />
+          </div>
+          {adding === "registered" ? <AddRegisteredPlayers bare tournamentId={t.id} sport={sport} busy={busy} onAdd={addRegistered} /> : <AddGuest bare sport={sport} busy={busy} onAdd={addGuest} />}
+          <p className="text-xs text-gray-500 mt-3">Or tap Invite players at the top and people join themselves.</p>
+        </Card>
+      )}
 
       {pool.length > 0 && (
         <Card className="bg-amber-50/60 border-amber-100">
@@ -194,9 +184,28 @@ export function PlayersTab() {
                 <span>{p.name}<PlayerDetails sport={sport} player={p} /></span>
                 {editable && (
                   <span className="flex gap-1 shrink-0 ml-auto">
-                    <select aria-label={`Place ${p.name}`} value="" onChange={(ev) => move(p.id, ev.target.value)} className="w-32! py-1! text-xs!">
-                      <option value="">Place in…</option>
-                      {t.entries.filter((e) => e.playerIds.length < cap).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+                    <select
+                      aria-label={kind === "double" ? `Pair ${p.name} with` : `Place ${p.name}`}
+                      value=""
+                      onChange={(ev) => {
+                        const v = ev.target.value;
+                        if (!v) return;
+                        void placeWaiting(p.id, v === "__new" ? null : v.startsWith("p:") ? { playerId: v.slice(2) } : { entryId: v.slice(2) });
+                      }}
+                      className="w-36! py-1! text-xs!"
+                    >
+                      <option value="">{kind === "double" ? "Pair with…" : "Place in…"}</option>
+                      {kind === "double" && pool.length > 1 && (
+                        <optgroup label="Waiting players">
+                          {pool.filter((q) => q.id !== p.id).map((q) => <option key={q.id} value={`p:${q.id}`}>{q.name}</option>)}
+                        </optgroup>
+                      )}
+                      {t.entries.some((e) => entryCapacityLeft(t.config, e) > 0) && (
+                        <optgroup label={kind === "double" ? "Pairs with space" : "Teams with space"}>
+                          {t.entries.filter((e) => entryCapacityLeft(t.config, e) > 0).map((e) => <option key={e.id} value={`e:${e.id}`}>{e.name}</option>)}
+                        </optgroup>
+                      )}
+                      {kind === "team" && <option value="__new">＋ New team</option>}
                     </select>
                     <Button size="sm" variant="ghost" onClick={() => void save(...rosterWithout(p.id))}>✕</Button>
                   </span>
@@ -217,7 +226,7 @@ export function PlayersTab() {
               </Field>
             )}
             <div className="mb-4 flex flex-wrap gap-2">
-              <Button variant="secondary" disabled={busy || pool.length === 0} onClick={balance}>⚖️ Auto-balance the waiting players</Button>
+              <Button variant="secondary" disabled={busy || pool.length === 0 || (kind === "double" && pool.length < 2)} onClick={balance}>⚖️ {kind === "double" ? "Auto-pair" : "Auto-balance"} the waiting players</Button>
               {kind === "team" && t.entries.length >= 2 && (
                 <Button variant="secondary" disabled={busy} onClick={() => setConfirmRebalance(true)}>🔀 Rebalance all teams</Button>
               )}
@@ -226,7 +235,7 @@ export function PlayersTab() {
           </div>
           <p className="text-xs text-gray-500">
             {kind === "double"
-              ? "Balancing pairs the strongest with the weakest."
+              ? "Auto-pair matches the strongest with the weakest so pairs are even. Or use “Pair with…” next to a waiting player to choose partners yourself."
               : sport.specializations.length
                 ? `Balancing spreads each role (${sport.specializations.map((s) => s.name.toLowerCase()).join(", ")}) evenly first, then evens out ${sport.skills.length ? sport.skills.map((s) => s.name.toLowerCase()).join(" and ") : "ratings"} across teams. Rebalancing reshuffles everyone into the existing teams.`
                 : "Balancing spreads ratings evenly across teams. Rebalancing reshuffles everyone into the existing teams."}
@@ -273,7 +282,7 @@ export function PlayersTab() {
           ) : (
             <p className="text-sm text-indigo-900 mb-3">Everything looks good. Drawing closes registration and creates the fixtures.</p>
           )}
-          <Button disabled={busy || problems.length > 0} onClick={() => void draw()}>🎲 Close registration and draw</Button>
+          <Button disabled={busy || problems.length > 0} onClick={() => void draw()} data-testid="draw-button">🎲 Close registration and draw</Button>
         </Card>
       )}
     </div>

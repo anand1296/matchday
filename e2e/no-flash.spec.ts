@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { next, signUp, startWizard } from "./helpers.ts";
+import { next, signUp, startWizard, addingGuests } from "./helpers.ts";
 
 /**
  * Saving results, pairing rounds and switching tabs update the tournament page in place:
@@ -22,6 +22,7 @@ for (const phone of [false, true]) {
     await next(page);
     await page.getByRole("button", { name: /Create tournament/ }).click();
     await page.getByRole("tab", { name: "Players" }).click();
+    await addingGuests(page);
     for (const name of ["Ann", "Ben", "Cat", "Dan"]) {
       await page.getByLabel("Name", { exact: true }).fill(name);
       await page.getByRole("button", { name: "Add", exact: true }).click();

@@ -26,7 +26,7 @@ export function PlayerDetails({ sport, player }: { sport: SportDef; player: Pick
 }
 
 /** Search registered people and add several at once, linked to their accounts. */
-export function AddRegisteredPlayers({ tournamentId, sport, busy, onAdd }: { tournamentId: string; sport: SportDef; busy: boolean; onAdd: (userIds: string[]) => Promise<boolean> }) {
+export function AddRegisteredPlayers({ tournamentId, sport, busy, onAdd, bare = false }: { tournamentId: string; sport: SportDef; busy: boolean; onAdd: (userIds: string[]) => Promise<boolean>; bare?: boolean }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Candidate[] | null>(null);
   const [picked, setPicked] = useState<Map<string, Candidate>>(new Map());
@@ -61,9 +61,9 @@ export function AddRegisteredPlayers({ tournamentId, sport, busy, onAdd }: { tou
     }
   };
 
-  return (
-    <Card data-testid="add-registered">
-      <SectionTitle aside={picked.size > 0 ? <Badge tone="indigo">{picked.size} selected</Badge> : undefined}>Add registered players</SectionTitle>
+  const body = (
+    <div data-testid="add-registered">
+      {!bare && <SectionTitle aside={picked.size > 0 ? <Badge tone="indigo">{picked.size} selected</Badge> : undefined}>Add registered players</SectionTitle>}
       <p className="text-xs text-gray-500 mb-3">
         People with a Matchday account. They're linked to their account{sport.specializations.length ? ", and their role and ratings come with them" : " and their rating comes with them"}.
       </p>
@@ -100,8 +100,9 @@ export function AddRegisteredPlayers({ tournamentId, sport, busy, onAdd }: { tou
           </Button>
         )}
       </div>
-    </Card>
+    </div>
   );
+  return bare ? body : <Card>{body}</Card>;
 }
 
 export interface GuestInput {
@@ -112,7 +113,7 @@ export interface GuestInput {
 }
 
 /** Add someone without an account. Sports with roles and skills (cricket) ask for those too. */
-export function AddGuest({ sport, busy, onAdd }: { sport: SportDef; busy: boolean; onAdd: (guest: GuestInput) => Promise<void> }) {
+export function AddGuest({ sport, busy, onAdd, bare = false }: { sport: SportDef; busy: boolean; onAdd: (guest: GuestInput) => Promise<void>; bare?: boolean }) {
   const [name, setName] = useState("");
   const [rating, setRating] = useState("");
   const [role, setRole] = useState("");
@@ -136,10 +137,10 @@ export function AddGuest({ sport, busy, onAdd }: { sport: SportDef; busy: boolea
     setSkills({});
   };
 
-  return (
-    <Card>
-      <SectionTitle>Add a player without an account</SectionTitle>
-      <p className="text-xs text-gray-500 mb-3">Only what you type here is stored.</p>
+  const body = (
+    <div>
+      {!bare && <SectionTitle>Add a player without an account</SectionTitle>}
+      <p className="text-xs text-gray-500 mb-3">For people who won't sign up. Only what you type here is stored.</p>
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Name" htmlFor="guest-name">
           <input id="guest-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void submit()} />
@@ -178,8 +179,9 @@ export function AddGuest({ sport, busy, onAdd }: { sport: SportDef; busy: boolea
           {skillsProblem}
         </p>
       )}
-    </Card>
+    </div>
   );
+  return bare ? body : <Card>{body}</Card>;
 }
 
 const VERDICT = {
