@@ -199,3 +199,27 @@ func passwordProblem(password, username string) string {
 	}
 	return ""
 }
+
+// maxEventLength bounds how long one tournament can run.
+const maxEventLength = 31 * 24 * time.Hour
+
+// scheduleProblem checks when a tournament is played against its registration deadline. Both times
+// are optional; an end needs a start, comes after it and within a month; registration must close by
+// the start (only while registration is open, since a late start can't reopen it).
+func scheduleProblem(startsAt, endsAt *time.Time, deadline time.Time, registrationOpen bool) *apiError {
+	if endsAt != nil && startsAt == nil {
+		return invalid("Add a start time before an end time.")
+	}
+	if startsAt != nil && endsAt != nil {
+		if !endsAt.After(*startsAt) {
+			return invalid("The tournament must end after it starts.")
+		}
+		if endsAt.Sub(*startsAt) > maxEventLength {
+			return invalid("A tournament can run for up to 31 days.")
+		}
+	}
+	if registrationOpen && startsAt != nil && deadline.After(*startsAt) {
+		return invalid("Registration must close by the time the tournament starts.")
+	}
+	return nil
+}

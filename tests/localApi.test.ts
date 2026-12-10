@@ -485,3 +485,51 @@ describe("organisers add registered players", () => {
     assert.equal(view.players[0].userId, null);
   });
 });
+
+describe("when and where a tournament is played", () => {
+  const setup = async () => {
+    const w = world();
+    const api = w.make();
+    await api.signUp({ name: "Boss", username: "boss", dob: "1990-01-01", password: PW, sports: [] });
+    const tt = sport("table-tennis");
+    const base = { name: "Friday TT", sportId: "table-tennis", description: "", config: defaultConfigFor(tt, "double"), registrationDeadline: deadline(w.clock, 24), maxEntries: null };
+    return { w, api, base };
+  };
+
+  it("saves start, end and venue, and shows them in the list", async () => {
+    const { w, api, base } = await setup();
+    const t = await api.createTournament({ ...base, startsAt: deadline(w.clock, 28), endsAt: deadline(w.clock, 29), venue: " Club hall " });
+    assert.equal(t.startsAt, deadline(w.clock, 28));
+    assert.equal(t.venue, "Club hall");
+    const [summary] = await api.listTournaments();
+    assert.equal(summary.startsAt, deadline(w.clock, 28));
+    assert.equal(summary.venue, "Club hall");
+  });
+
+  it("is optional", async () => {
+    const { api, base } = await setup();
+    const t = await api.createTournament(base);
+    assert.equal(t.startsAt, null);
+    assert.equal(t.endsAt, null);
+    assert.equal(t.venue, "");
+  });
+
+  it("refuses a start before registration closes, or an end before the start", async () => {
+    const { w, api, base } = await setup();
+    await rejects(api.createTournament({ ...base, startsAt: deadline(w.clock, 12) }), "invalid");
+    await rejects(api.createTournament({ ...base, startsAt: deadline(w.clock, 30), endsAt: deadline(w.clock, 29) }), "invalid");
+    await rejects(api.createTournament({ ...base, endsAt: deadline(w.clock, 29) }), "invalid");
+  });
+
+  it("can be changed or cleared later", async () => {
+    const { w, api, base } = await setup();
+    const t = await api.createTournament({ ...base, startsAt: deadline(w.clock, 28), venue: "Club hall" });
+    const moved = await api.updateTournament(t.id, { startsAt: deadline(w.clock, 30), endsAt: deadline(w.clock, 31) });
+    assert.equal(moved.endsAt, deadline(w.clock, 31));
+    assert.equal(moved.venue, "Club hall", "fields left out stay as they were");
+    await rejects(api.updateTournament(t.id, { registrationDeadline: deadline(w.clock, 32) }), "invalid");
+    const cleared = await api.updateTournament(t.id, { startsAt: null, endsAt: null, venue: "" });
+    assert.equal(cleared.startsAt, null);
+    assert.equal(cleared.venue, "");
+  });
+});

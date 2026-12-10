@@ -240,6 +240,11 @@ export interface TournamentDoc {
   registrationDeadline: string;
   maxEntries: number | null;
   description: string;
+  /** When play starts and ends (ISO, UTC); either may be unset. */
+  startsAt: string | null;
+  endsAt: string | null;
+  /** Where it's played, free text. */
+  venue: string;
   createdAt: string;
   revision: number;
   players: Player[];

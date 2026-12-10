@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { Button, Card, Field, SectionTitle } from "../../components/ui.tsx";
 import { fromLocalInput, toLocalInput } from "../../lib/format.ts";
+import { draftFrom, draftToSchedule, type ScheduleDraft } from "../../lib/schedule.ts";
+import { scheduleProblem } from "../../platform/validate.ts";
 import { navigate } from "../../state/route.ts";
 import { invalidate } from "../../state/resource.ts";
 import { getApi } from "../../state/session.ts";
 import { toast, toastError } from "../../state/toast.ts";
 import { useTournamentCtx } from "./context.tsx";
+import { ScheduleFields } from "./ScheduleFields.tsx";
 
 export function ManageTab() {
   const { t, setView } = useTournamentCtx();
@@ -13,6 +16,9 @@ export function ManageTab() {
   const [description, setDescription] = useState(t.description);
   const [deadline, setDeadline] = useState(toLocalInput(t.registrationDeadline));
   const [max, setMax] = useState(t.maxEntries?.toString() ?? "");
+  const [schedule, setSchedule] = useState<ScheduleDraft>(() => draftFrom(t));
+  const when = draftToSchedule(schedule);
+  const scheduleIssue = when.problem ?? scheduleProblem(when.schedule.startsAt, when.schedule.endsAt, fromLocalInput(deadline), t.status === "registration");
   const [admin, setAdmin] = useState("");
   const [confirm, setConfirm] = useState(false);
 
@@ -30,16 +36,29 @@ export function ManageTab() {
       <Card>
         <SectionTitle>Details</SectionTitle>
         <Field label="Name" htmlFor="m-name"><input id="m-name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label="Description" htmlFor="m-desc"><textarea id="m-desc" rows={3} value={description} maxLength={600} onChange={(e) => setDescription(e.target.value)} /></Field>
+        <Field label="Description" htmlFor="m-desc"><textarea id="m-desc" rows={3} value={description} maxLength={500} onChange={(e) => setDescription(e.target.value)} /></Field>
         <Field label="Registration deadline" htmlFor="m-deadline" hint={t.status !== "registration" ? "Registration is already closed." : undefined}>
           <input id="m-deadline" type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
         </Field>
         <Field label="Maximum entries (blank = no limit)" htmlFor="m-max"><input id="m-max" type="number" min={2} value={max} onChange={(e) => setMax(e.target.value)} /></Field>
+        <ScheduleFields idPrefix="m-when" value={schedule} onChange={setSchedule} />
+        {scheduleIssue && (
+          <p className="text-sm text-amber-700 mb-3" role="alert">
+            {scheduleIssue}
+          </p>
+        )}
         <Button
-          disabled={!name.trim()}
+          disabled={!name.trim() || !!scheduleIssue}
           onClick={() =>
             void run(
-              () => getApi().updateTournament(t.id, { name, description, registrationDeadline: fromLocalInput(deadline), maxEntries: max === "" ? null : Number(max) }),
+              () =>
+                getApi().updateTournament(t.id, {
+                  name,
+                  description,
+                  registrationDeadline: fromLocalInput(deadline),
+                  maxEntries: max === "" ? null : Number(max),
+                  ...when.schedule,
+                }),
               "Saved",
             )
           }

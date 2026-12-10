@@ -10,6 +10,7 @@ import { forget, invalidate, prime, useResource } from "../../state/resource.ts"
 import { getApi, useSport, useUser } from "../../state/session.ts";
 import { toast, toastError } from "../../state/toast.ts";
 import { formatDate } from "../../lib/format.ts";
+import { formatSchedule, scheduleStatus } from "../../lib/schedule.ts";
 import { TournamentProvider, type TournamentCtx } from "./context.tsx";
 import { FixturesTab } from "./FixturesTab.tsx";
 import { ManageTab } from "./ManageTab.tsx";
@@ -17,6 +18,7 @@ import { OverviewTab } from "./OverviewTab.tsx";
 import { PlayersTab } from "./PlayersTab.tsx";
 import { RulesTab } from "./RulesTab.tsx";
 import { StandingsTab } from "./StandingsTab.tsx";
+import { AddToCalendarButton, ShareInviteButton } from "./TournamentActions.tsx";
 
 type TabId = "overview" | "players" | "fixtures" | "standings" | "rules" | "manage";
 const TAB_IDS: TabId[] = ["overview", "players", "fixtures", "standings", "rules", "manage"];
@@ -115,12 +117,23 @@ function Loaded({ id, tab }: { id: string; tab?: string }) {
           <div className="min-w-0">
             <p className="text-sm text-gray-500">{sport.emoji} {sport.name} · by {t.ownerName} · {formatDate(t.createdAt)}</p>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-800 break-words" data-testid="tournament-title">{t.name}</h1>
+            {(t.startsAt || t.venue) && (
+              <p className="mt-1 text-sm font-medium text-slate-700 flex flex-wrap gap-x-3 gap-y-1" data-testid="tournament-when">
+                {t.startsAt && <span>🗓 {formatSchedule(t.startsAt, t.endsAt)}</span>}
+                {t.venue && <span>📍 {t.venue}</span>}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2 mt-2">
               <Badge tone={t.status === "completed" ? "green" : t.status === "live" ? "indigo" : "amber"}>{progress.label}</Badge>
+              {scheduleStatus(t.startsAt, t.endsAt) === "now" && t.status !== "completed" && <Badge tone="green">On now</Badge>}
               {admin && <Badge tone="indigo">You organise this</Badge>}
             </div>
           </div>
-          <Button variant="secondary" size="sm" onClick={refresh}>↻ Refresh</Button>
+          <div className="flex flex-wrap gap-2">
+            <ShareInviteButton t={t} sport={sport} organiser={admin} />
+            <AddToCalendarButton t={t} sport={sport} />
+            <Button variant="secondary" size="sm" onClick={refresh}>↻ Refresh</Button>
+          </div>
         </div>
         <Tabs tabs={tabs} value={current} onChange={(next) => navigate(`/t/${id}${next === "overview" ? "" : `/${next}`}`)} />
         <div className="mt-5" role="tabpanel">

@@ -4,10 +4,13 @@ import { FORMAT_INFO, configProblems, defaultConfigFor, describeFormat, describe
 import type { FormatKind, ParticipantKind, RubberKind, SportDef, TournamentConfig } from "../../engine/types.ts";
 import { canCreateTournaments } from "../../platform/types.ts";
 import { formatDateTime, fromLocalInput, toLocalInput } from "../../lib/format.ts";
+import { draftFrom, draftToSchedule, formatSchedule, type ScheduleDraft } from "../../lib/schedule.ts";
+import { scheduleProblem } from "../../platform/validate.ts";
 import { href, navigate, useRoute } from "../../state/route.ts";
 import { invalidate } from "../../state/resource.ts";
 import { getApi, useSports, useUser } from "../../state/session.ts";
 import { toast, toastError } from "../../state/toast.ts";
+import { ScheduleFields } from "./ScheduleFields.tsx";
 
 const STEPS = ["Game", "Who plays", "Format", "Details", "Review"];
 const KIND_INFO: Record<ParticipantKind, { title: string; emoji: string; blurb: string }> = {
@@ -35,6 +38,8 @@ export function CreateTournamentPage() {
   const [name, setName] = useState(initialSport ? `${initialSport.name} Open` : "");
   const [description, setDescription] = useState("");
   const [deadline, setDeadline] = useState(defaultDeadline);
+  const [deadlineTouched, setDeadlineTouched] = useState(false);
+  const [schedule, setSchedule] = useState<ScheduleDraft>(() => draftFrom({ startsAt: null, endsAt: null, venue: "" }));
   const [maxEntries, setMaxEntries] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -78,13 +83,24 @@ export function CreateTournamentPage() {
   const problems = sport && config ? configProblems(config, sport) : [];
   const limit = maxEntries.trim() === "" ? null : Number(maxEntries);
   const deadlineMs = new Date(deadline).getTime();
+  const when = draftToSchedule(schedule);
   const detailsProblem = !name.trim()
     ? "Give your tournament a name."
     : Number.isNaN(deadlineMs) || deadlineMs <= Date.now()
       ? "Pick a registration deadline in the future."
       : limit !== null && (!Number.isInteger(limit) || limit < 2 || limit > 256)
         ? "The participant limit must be between 2 and 256 (or empty for no limit)."
-        : null;
+        : (when.problem ?? scheduleProblem(when.schedule.startsAt, when.schedule.endsAt, fromLocalInput(deadline)));
+
+  /** Updates the schedule; if the deadline hasn't been chosen by hand, it moves to close an hour before the start. */
+  const changeSchedule = (next: ScheduleDraft) => {
+    setSchedule(next);
+    const startsAt = draftToSchedule(next).schedule.startsAt;
+    if (!deadlineTouched && startsAt) {
+      const closes = new Date(new Date(startsAt).getTime() - 3600_000);
+      if (closes.getTime() > Date.now() && closes.getTime() < new Date(fromLocalInput(deadline)).getTime()) setDeadline(toLocalInput(closes.toISOString()));
+    }
+  };
 
   const canNext = [!!sport, problems.length === 0, problems.length === 0, !detailsProblem, true][step];
 
@@ -99,6 +115,7 @@ export function CreateTournamentPage() {
         config,
         registrationDeadline: fromLocalInput(deadline),
         maxEntries: limit,
+        ...when.schedule,
       });
       invalidate();
       toast("success", "Tournament created. Share the link so people can join!");
@@ -140,12 +157,21 @@ export function CreateTournamentPage() {
             <Field label="Tournament name" htmlFor="t-name">
               <input id="t-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
             </Field>
-            <Field label="Description (optional)" htmlFor="t-desc" hint="Venue, time, entry fee, house rules…">
+            <ScheduleFields idPrefix="t-when" value={schedule} onChange={changeSchedule} />
+            <Field label="Description (optional)" htmlFor="t-desc" hint="Entry fee, house rules, what to bring…">
               <textarea id="t-desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
             </Field>
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Registration closes" htmlFor="t-deadline" hint="Players can join or withdraw until then.">
-                <input id="t-deadline" type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
+                <input
+                  id="t-deadline"
+                  type="datetime-local"
+                  value={deadline}
+                  onChange={(e) => {
+                    setDeadline(e.target.value);
+                    setDeadlineTouched(true);
+                  }}
+                />
               </Field>
               <Field label="Max participants (optional)" htmlFor="t-max" hint={`Counts ${config?.kind === "team" ? "teams" : config?.kind === "double" ? "pairs" : "players"}. Leave empty for no limit.`}>
                 <input id="t-max" type="number" min={2} max={256} value={maxEntries} onChange={(e) => setMaxEntries(e.target.value)} />
@@ -182,6 +208,18 @@ export function CreateTournamentPage() {
               <dd>{describeScoring(config.scoring)}</dd>
               <dt className="text-gray-500">Seeding</dt>
               <dd>{{ none: "Random draw", rating: "By self-rating", manual: "Manual seeds" }[config.seeding]}</dd>
+              {when.schedule.startsAt && (
+                <>
+                  <dt className="text-gray-500">When</dt>
+                  <dd>{formatSchedule(when.schedule.startsAt, when.schedule.endsAt)}</dd>
+                </>
+              )}
+              {when.schedule.venue && (
+                <>
+                  <dt className="text-gray-500">Where</dt>
+                  <dd>{when.schedule.venue}</dd>
+                </>
+              )}
               <dt className="text-gray-500">Registration</dt>
               <dd>
                 until {formatDateTime(fromLocalInput(deadline))}
