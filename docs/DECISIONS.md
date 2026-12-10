@@ -87,3 +87,9 @@ Cricket's catalog minimum team size is now 3, so 5- and 6-a-side formats are lis
 Calendar files come from `GET /tournaments/{id}/calendar.ics` in server mode, because phones open calendar files from a real URL far more reliably than from a blob; demo mode builds the same file in the browser. Google Calendar gets a prefilled link. "Invite players" uses the Web Share API where it exists (phones) and copies the message and link otherwise.
 
 **Not done.** Link previews in chat apps still show the generic Matchday card: per-tournament Open Graph tags would need the server to render each tournament page's `<head>`.
+
+## ADR: Migrations behind a connection pooler (incident, Dec 10)
+
+**What happened.** After PR #9 deployed migration 005, production answered "unavailable". Migrations ran at each instance's start under a *session* advisory lock on a dedicated connection. Behind Neon's transaction-pooling proxy each statement can land on a different server connection, so that lock didn't reliably serialise instances (several fresh instances could run 005 at once, and the losers failed) and could stay held by a pooled connection. A failed start was also cached for the life of the instance, so a broken instance never recovered.
+
+**Fix.** All pending migrations run in one transaction under `pg_advisory_xact_lock` (released at commit or rollback, safe behind a pooler), with a 20 s timeout and a new lock key so a stale lock can't block. A failed start is retried on a later request (at most every 3 s). A test starts six instances at once against a fresh schema.
