@@ -110,6 +110,9 @@ type createTournamentInput struct {
 	Config               json.RawMessage `json:"config"`
 	RegistrationDeadline time.Time       `json:"registrationDeadline"`
 	MaxEntries           *int            `json:"maxEntries"`
+	StartsAt             *time.Time      `json:"startsAt"`
+	EndsAt               *time.Time      `json:"endsAt"`
+	Venue                string          `json:"venue"`
 }
 
 func (s *Server) createTournament(w http.ResponseWriter, r *http.Request) error {
@@ -152,7 +155,11 @@ func (s *Server) createTournament(w http.ResponseWriter, r *http.Request) error 
 	if aerr := validateMax(in.MaxEntries); aerr != nil {
 		return aerr
 	}
+	if aerr := scheduleProblem(in.StartsAt, in.EndsAt, in.RegistrationDeadline, true); aerr != nil {
+		return aerr
+	}
 	t := &store.Tournament{
+		StartsAt: utcPtr(in.StartsAt), EndsAt: utcPtr(in.EndsAt), Venue: cleanText(in.Venue, 120),
 		ID: auth.ID("", 6), Name: name, SportID: in.SportID, OwnerID: user.ID, Config: in.Config,
 		RegistrationDeadline: in.RegistrationDeadline.UTC(), MaxEntries: in.MaxEntries,
 		Description: cleanText(in.Description, 500), CreatedAt: s.now().UTC(),
@@ -174,6 +181,10 @@ func (s *Server) updateTournament(w http.ResponseWriter, r *http.Request) error 
 		Description          *string         `json:"description"`
 		RegistrationDeadline *time.Time      `json:"registrationDeadline"`
 		MaxEntries           json.RawMessage `json:"maxEntries"`
+		// Absent: unchanged. null: cleared.
+		StartsAt json.RawMessage `json:"startsAt"`
+		EndsAt   json.RawMessage `json:"endsAt"`
+		Venue    *string         `json:"venue"`
 	}
 	if err := decode(w, r, smallBody, &in); err != nil {
 		return err
@@ -204,7 +215,32 @@ func (s *Server) updateTournament(w http.ResponseWriter, r *http.Request) error 
 			patch.MaxEntries = &n
 		}
 	}
+	var aerr *apiError
+	if patch.SetStarts, patch.StartsAt, aerr = optionalTime(in.StartsAt, "start time"); aerr != nil {
+		return aerr
+	}
+	if patch.SetEnds, patch.EndsAt, aerr = optionalTime(in.EndsAt, "end time"); aerr != nil {
+		return aerr
+	}
+	if in.Venue != nil {
+		v := cleanText(*in.Venue, 120)
+		patch.Venue = &v
+	}
 	view, err := s.mutate(r, r.PathValue("id"), true, func(tx store.DBTX, t *store.Tournament, _ *store.User) error {
+		// Check the schedule as it will be after the patch.
+		starts, ends, deadline := t.StartsAt, t.EndsAt, t.RegistrationDeadline
+		if patch.SetStarts {
+			starts = patch.StartsAt
+		}
+		if patch.SetEnds {
+			ends = patch.EndsAt
+		}
+		if patch.Deadline != nil {
+			deadline = *patch.Deadline
+		}
+		if aerr := scheduleProblem(starts, ends, deadline, t.Status == "registration"); aerr != nil {
+			return aerr
+		}
 		return store.UpdateTournament(r.Context(), tx, t.ID, patch)
 	})
 	if err != nil {
@@ -797,4 +833,27 @@ func (s *Server) saveMatches(w http.ResponseWriter, r *http.Request) error {
 	}
 	writeJSON(w, http.StatusOK, view)
 	return nil
+}
+
+func utcPtr(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	u := t.UTC()
+	return &u
+}
+
+// optionalTime reads a patch field that may be absent (unchanged), null (cleared) or a time.
+func optionalTime(raw json.RawMessage, what string) (set bool, value *time.Time, aerr *apiError) {
+	if len(raw) == 0 {
+		return false, nil, nil
+	}
+	if string(raw) == "null" {
+		return true, nil, nil
+	}
+	var t time.Time
+	if err := json.Unmarshal(raw, &t); err != nil {
+		return false, nil, invalid("That " + what + " isn't a valid date and time.")
+	}
+	return true, utcPtr(&t), nil
 }

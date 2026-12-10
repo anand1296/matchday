@@ -22,7 +22,7 @@ import {
   type User,
 } from "./types.ts";
 import { checkPassword, hashPassword } from "../lib/password.ts";
-import { USERNAME_RE, normaliseUsername, passwordProblem, validateIdentity, validateSports, validateTournamentInput } from "./validate.ts";
+import { USERNAME_RE, normaliseUsername, passwordProblem, scheduleProblem, validateIdentity, validateSports, validateTournamentInput } from "./validate.ts";
 
 interface Db {
   users: User[];
@@ -69,6 +69,8 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
         if (db.users.some((u) => !u.role)) {
           db.users = db.users.map((u, i) => (u.role ? u : { ...u, role: i === 0 ? "superadmin" : "user" }));
         }
+        // Tournaments saved before schedules existed.
+        db.tournaments = db.tournaments.map((t) => ({ ...t, startsAt: t.startsAt ?? null, endsAt: t.endsAt ?? null, venue: t.venue ?? "" }));
         return db;
       }
     } catch {
@@ -359,6 +361,9 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
           format: t.config.format,
           participants: t.entries.length,
           registrationDeadline: t.registrationDeadline,
+          startsAt: t.startsAt,
+          endsAt: t.endsAt,
+          venue: t.venue,
           ownerName: db.users.find((u) => u.id === t.ownerId)?.name ?? "Organiser",
           createdAt: t.createdAt,
         }))
@@ -389,6 +394,9 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
         registrationDeadline: input.registrationDeadline,
         maxEntries: input.maxEntries,
         description: input.description.trim().slice(0, 500),
+        startsAt: input.startsAt ?? null,
+        endsAt: input.endsAt ?? null,
+        venue: (input.venue ?? "").trim().slice(0, 120),
         createdAt: new Date(now()).toISOString(),
         revision: 1,
         players: [],
@@ -421,6 +429,11 @@ export function createLocalApi(storage: Pick<Storage, "getItem" | "setItem"> = l
         }
         next.maxEntries = patch.maxEntries;
       }
+      if (patch.startsAt !== undefined) next.startsAt = patch.startsAt;
+      if (patch.endsAt !== undefined) next.endsAt = patch.endsAt;
+      if (patch.venue !== undefined) next.venue = patch.venue.trim().slice(0, 120);
+      const schedule = scheduleProblem(next.startsAt, next.endsAt, next.registrationDeadline, next.status === "registration");
+      if (schedule) throw new ApiError(schedule, "invalid");
       return save(db, next);
     },
 

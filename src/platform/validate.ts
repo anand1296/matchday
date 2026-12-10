@@ -55,8 +55,27 @@ export function validateSports(sports: SportRating[], catalog: SportDef[]): Spor
   });
 }
 
+const MAX_EVENT_MS = 31 * 24 * 3600_000;
+
+/**
+ * When a tournament is played, checked against its registration deadline (same rules as the server):
+ * an end needs a start and comes after it, within a month; registration closes by the start.
+ */
+export function scheduleProblem(startsAt: string | null | undefined, endsAt: string | null | undefined, deadline: string, registrationOpen = true): string | null {
+  const start = startsAt ? new Date(startsAt).getTime() : null;
+  const end = endsAt ? new Date(endsAt).getTime() : null;
+  if ((startsAt && Number.isNaN(start)) || (endsAt && Number.isNaN(end))) return "That isn't a valid date and time.";
+  if (end !== null && start === null) return "Add a start time before an end time.";
+  if (start !== null && end !== null) {
+    if (end <= start) return "The tournament must end after it starts.";
+    if (end - start > MAX_EVENT_MS) return "A tournament can run for up to 31 days.";
+  }
+  if (registrationOpen && start !== null && new Date(deadline).getTime() > start) return "Registration must close by the time the tournament starts.";
+  return null;
+}
+
 export function validateTournamentInput(
-  input: { name: string; sportId: string; config: TournamentConfig; registrationDeadline: string; maxEntries: number | null },
+  input: { name: string; sportId: string; config: TournamentConfig; registrationDeadline: string; maxEntries: number | null; startsAt?: string | null; endsAt?: string | null },
   sport: SportDef | undefined,
   now = Date.now(),
 ) {
@@ -71,5 +90,7 @@ export function validateTournamentInput(
   if (input.maxEntries !== null && (!Number.isInteger(input.maxEntries) || input.maxEntries < 2 || input.maxEntries > 256)) {
     throw new ApiError("The participant limit must be between 2 and 256.", "invalid");
   }
+  const schedule = scheduleProblem(input.startsAt, input.endsAt, input.registrationDeadline);
+  if (schedule) throw new ApiError(schedule, "invalid");
   return { name };
 }

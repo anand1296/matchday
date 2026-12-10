@@ -59,6 +59,9 @@ type Tournament struct {
 	RegistrationDeadline time.Time         `json:"registrationDeadline"`
 	MaxEntries           *int              `json:"maxEntries"`
 	Description          string            `json:"description"`
+	StartsAt             *time.Time        `json:"startsAt"`
+	EndsAt               *time.Time        `json:"endsAt"`
+	Venue                string            `json:"venue"`
 	CreatedAt            time.Time         `json:"createdAt"`
 	Revision             int               `json:"revision"`
 	Players              []Player          `json:"players"`
@@ -69,16 +72,19 @@ type Tournament struct {
 
 // Summary is a row of the tournament list.
 type Summary struct {
-	ID                   string    `json:"id"`
-	Name                 string    `json:"name"`
-	SportID              string    `json:"sportId"`
-	Status               string    `json:"status"`
-	Kind                 string    `json:"kind"`
-	Format               string    `json:"format"`
-	Participants         int       `json:"participants"`
-	RegistrationDeadline time.Time `json:"registrationDeadline"`
-	OwnerName            string    `json:"ownerName"`
-	CreatedAt            time.Time `json:"createdAt"`
+	ID                   string     `json:"id"`
+	Name                 string     `json:"name"`
+	SportID              string     `json:"sportId"`
+	Status               string     `json:"status"`
+	Kind                 string     `json:"kind"`
+	Format               string     `json:"format"`
+	Participants         int        `json:"participants"`
+	RegistrationDeadline time.Time  `json:"registrationDeadline"`
+	StartsAt             *time.Time `json:"startsAt"`
+	EndsAt               *time.Time `json:"endsAt"`
+	Venue                string     `json:"venue"`
+	OwnerName            string     `json:"ownerName"`
+	CreatedAt            time.Time  `json:"createdAt"`
 }
 
 // ListTournaments returns every tournament, newest first.
@@ -86,7 +92,7 @@ func ListTournaments(ctx context.Context, q DBTX) ([]Summary, error) {
 	rows, err := q.QueryContext(ctx, `
 		SELECT t.id, t.name, t.sport_id, t.status, t.config->>'kind', t.config->>'format',
 		       (SELECT count(*) FROM entries e WHERE e.tournament_id = t.id),
-		       t.registration_deadline, u.name, t.created_at
+		       t.registration_deadline, t.starts_at, t.ends_at, t.venue, u.name, t.created_at
 		FROM tournaments t JOIN users u ON u.id = t.owner_id
 		ORDER BY t.created_at DESC, t.id LIMIT 500`)
 	if err != nil {
@@ -96,7 +102,7 @@ func ListTournaments(ctx context.Context, q DBTX) ([]Summary, error) {
 	out := []Summary{}
 	for rows.Next() {
 		var s Summary
-		if err := rows.Scan(&s.ID, &s.Name, &s.SportID, &s.Status, &s.Kind, &s.Format, &s.Participants, &s.RegistrationDeadline, &s.OwnerName, &s.CreatedAt); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.SportID, &s.Status, &s.Kind, &s.Format, &s.Participants, &s.RegistrationDeadline, &s.StartsAt, &s.EndsAt, &s.Venue, &s.OwnerName, &s.CreatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, s)
@@ -107,9 +113,11 @@ func ListTournaments(ctx context.Context, q DBTX) ([]Summary, error) {
 // InsertTournament creates a tournament and makes its owner the first organiser.
 func InsertTournament(ctx context.Context, q DBTX, t *Tournament) error {
 	if _, err := q.ExecContext(ctx, `
-		INSERT INTO tournaments (id, name, sport_id, owner_id, status, config, registration_deadline, max_entries, description, revision, created_at)
-		VALUES ($1, $2, $3, $4, 'registration', $5::jsonb, $6, $7, $8, 1, $9)`,
-		t.ID, t.Name, t.SportID, t.OwnerID, []byte(t.Config), t.RegistrationDeadline, t.MaxEntries, t.Description, t.CreatedAt); err != nil {
+		INSERT INTO tournaments (id, name, sport_id, owner_id, status, config, registration_deadline, max_entries, description,
+		                         starts_at, ends_at, venue, revision, created_at)
+		VALUES ($1, $2, $3, $4, 'registration', $5::jsonb, $6, $7, $8, $9, $10, $11, 1, $12)`,
+		t.ID, t.Name, t.SportID, t.OwnerID, []byte(t.Config), t.RegistrationDeadline, t.MaxEntries, t.Description,
+		t.StartsAt, t.EndsAt, t.Venue, t.CreatedAt); err != nil {
 		if isUniqueViolation(err) {
 			return ErrConflict
 		}
@@ -124,7 +132,7 @@ func InsertTournament(ctx context.Context, q DBTX, t *Tournament) error {
 func LoadTournament(ctx context.Context, q DBTX, id string, lock bool) (*Tournament, error) {
 	query := `
 		SELECT t.id, t.name, t.sport_id, t.owner_id, t.status, t.config, t.registration_deadline, t.max_entries,
-		       t.description, t.created_at, t.revision, u.name
+		       t.description, t.starts_at, t.ends_at, t.venue, t.created_at, t.revision, u.name
 		FROM tournaments t JOIN users u ON u.id = t.owner_id WHERE t.id = $1`
 	if lock {
 		query += ` FOR UPDATE OF t`
@@ -132,7 +140,7 @@ func LoadTournament(ctx context.Context, q DBTX, id string, lock bool) (*Tournam
 	var t Tournament
 	var config []byte
 	err := q.QueryRowContext(ctx, query, id).Scan(&t.ID, &t.Name, &t.SportID, &t.OwnerID, &t.Status, &config, &t.RegistrationDeadline,
-		&t.MaxEntries, &t.Description, &t.CreatedAt, &t.Revision, &t.OwnerName)
+		&t.MaxEntries, &t.Description, &t.StartsAt, &t.EndsAt, &t.Venue, &t.CreatedAt, &t.Revision, &t.OwnerName)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -240,6 +248,12 @@ type TournamentPatch struct {
 	Deadline    *time.Time
 	MaxEntries  *int
 	ClearMax    bool
+	// Schedule: Set* applies StartsAt/EndsAt as given (nil clears it). Venue nil means unchanged.
+	SetStarts bool
+	StartsAt  *time.Time
+	SetEnds   bool
+	EndsAt    *time.Time
+	Venue     *string
 }
 
 // UpdateTournament applies a details patch.
@@ -249,8 +263,11 @@ func UpdateTournament(ctx context.Context, q DBTX, id string, p TournamentPatch)
 			name = COALESCE($2, name),
 			description = COALESCE($3, description),
 			registration_deadline = COALESCE($4, registration_deadline),
-			max_entries = CASE WHEN $6::boolean THEN NULL ELSE COALESCE($5, max_entries) END
-		WHERE id = $1`, id, p.Name, p.Description, p.Deadline, p.MaxEntries, p.ClearMax)
+			max_entries = CASE WHEN $6::boolean THEN NULL ELSE COALESCE($5, max_entries) END,
+			starts_at = CASE WHEN $7::boolean THEN $8::timestamptz ELSE starts_at END,
+			ends_at = CASE WHEN $9::boolean THEN $10::timestamptz ELSE ends_at END,
+			venue = COALESCE($11, venue)
+		WHERE id = $1`, id, p.Name, p.Description, p.Deadline, p.MaxEntries, p.ClearMax, p.SetStarts, p.StartsAt, p.SetEnds, p.EndsAt, p.Venue)
 	return err
 }
 

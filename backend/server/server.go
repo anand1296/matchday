@@ -118,6 +118,7 @@ func (s *Server) apiRoutes() http.Handler {
 	route("GET /tournaments", s.listTournaments)
 	route("POST /tournaments", s.createTournament)
 	route("GET /tournaments/{id}", s.getTournament)
+	route("GET /tournaments/{id}/calendar.ics", s.calendar)
 	route("PATCH /tournaments/{id}", s.updateTournament)
 	route("DELETE /tournaments/{id}", s.deleteTournament)
 	route("POST /tournaments/{id}/admins", s.addAdmin)

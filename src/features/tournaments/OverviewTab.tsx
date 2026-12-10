@@ -2,6 +2,7 @@ import { Badge, Card, SectionTitle } from "../../components/ui.tsx";
 import { FORMAT_INFO, describeFormat, describeScoring, describeTeamTie } from "../../engine/config.ts";
 import { computeProgress } from "../../engine/lifecycle.ts";
 import { formatDateTime, plural } from "../../lib/format.ts";
+import { formatSchedule } from "../../lib/schedule.ts";
 import { JoinPanel } from "./JoinPanel.tsx";
 import { useTournamentCtx } from "./context.tsx";
 
@@ -64,6 +65,18 @@ export function OverviewTab() {
               {plural(t.entries.length, unit)}
               {t.maxEntries ? ` of ${t.maxEntries}` : ""}
             </dd>
+            {t.startsAt && (
+              <>
+                <dt className="text-gray-500">When</dt>
+                <dd>{formatSchedule(t.startsAt, t.endsAt)}</dd>
+              </>
+            )}
+            {t.venue && (
+              <>
+                <dt className="text-gray-500">Where</dt>
+                <dd>{t.venue}</dd>
+              </>
+            )}
             <dt className="text-gray-500">Registration</dt>
             <dd>closes {formatDateTime(t.registrationDeadline)}</dd>
             <dt className="text-gray-500">Organisers</dt>

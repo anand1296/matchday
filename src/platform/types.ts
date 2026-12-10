@@ -66,6 +66,9 @@ export interface TournamentSummary {
   format: TournamentConfig["format"];
   participants: number;
   registrationDeadline: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  venue: string;
   ownerName: string;
   createdAt: string;
 }
@@ -87,6 +90,9 @@ export interface CreateTournamentInput {
   config: TournamentConfig;
   registrationDeadline: string;
   maxEntries: number | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  venue?: string;
 }
 
 export interface UpdateTournamentInput {
@@ -94,6 +100,10 @@ export interface UpdateTournamentInput {
   description?: string;
   registrationDeadline?: string;
   maxEntries?: number | null;
+  /** null clears it; leave out to keep it. */
+  startsAt?: string | null;
+  endsAt?: string | null;
+  venue?: string;
 }
 
 export interface JoinOptions {

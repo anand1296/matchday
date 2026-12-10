@@ -42,7 +42,8 @@ Errors are `{ "error": { "code", "message" } }` with these codes: `invalid` 400,
 | `GET /tournaments` | anyone | summaries, newest first |
 | `POST /tournaments` | user | create (validates sport, kind, format, deadline) |
 | `GET /tournaments/{id}` | anyone | full document plus `viewer` |
-| `PATCH /tournaments/{id}` | admin | name, description, deadline, maxEntries |
+| `PATCH /tournaments/{id}` | admin | name, description, deadline, maxEntries, `startsAt`, `endsAt`, `venue` (`null` clears a time; registration must close by the start; an end needs a start, after it, within 31 days) |
+| `GET /tournaments/{id}/calendar.ics` | anyone | The tournament as a one-event calendar file (`text/calendar`), when it has a start time |
 | `DELETE /tournaments/{id}` | creator | |
 | `POST /tournaments/{id}/admins` | admin | `{ username }` |
 | `DELETE /tournaments/{id}/admins/{userId}` | creator (or self) | |

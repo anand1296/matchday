@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -238,6 +239,50 @@ func TestTournamentLifecycle(t *testing.T) {
 	if code := admin.call("PUT", boxPath+"/roster", guest(map[string]int{"batting": 7, "bowling": 6}, "all-rounder"), &guestView); code != http.StatusOK ||
 		len(guestView.Players) != 1 || guestView.Players[0].Rating == nil || *guestView.Players[0].Rating != 6.5 || guestView.Players[0].Skills["bowling"] != 6 {
 		t.Errorf("guest with role and skills = %d %+v", code, guestView.Players)
+	}
+
+	// When and where: set on create, shown in the view, served as a calendar file, cleared on update.
+	starts := time.Now().Add(72 * time.Hour).UTC().Truncate(time.Minute)
+	var timed struct {
+		ID       string  `json:"id"`
+		StartsAt *string `json:"startsAt"`
+		EndsAt   *string `json:"endsAt"`
+		Venue    string  `json:"venue"`
+	}
+	timedInput := map[string]any{
+		"name": "Friday Table Tennis", "sportId": "table-tennis", "description": "", "maxEntries": nil,
+		"registrationDeadline": time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339),
+		"config":               map[string]any{"kind": "double", "format": "league"},
+		"startsAt":             starts.Format(time.RFC3339), "endsAt": starts.Add(time.Hour).Format(time.RFC3339), "venue": "Club hall",
+	}
+	if code := admin.call("POST", "/tournaments", timedInput, &timed); code != http.StatusCreated || timed.StartsAt == nil || timed.Venue != "Club hall" {
+		t.Fatalf("create with a schedule = %d %+v", code, timed)
+	}
+	timedInput["startsAt"] = time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339) // before registration closes
+	if code := admin.call("POST", "/tournaments", timedInput, nil); code != http.StatusBadRequest {
+		t.Errorf("start before the registration deadline = %d, want 400", code)
+	}
+	res, err := http.Get(ts.URL + "/api/tournaments/" + timed.ID + "/calendar.ics")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/calendar") ||
+		!strings.Contains(string(body), "DTSTART:"+starts.Format("20060102T150405Z")) || !strings.Contains(string(body), "LOCATION:Club hall") {
+		t.Errorf("calendar file = %d %q\n%s", res.StatusCode, res.Header.Get("Content-Type"), body)
+	}
+	if code := admin.call("PATCH", "/tournaments/"+timed.ID, map[string]any{"endsAt": starts.Add(-time.Hour).Format(time.RFC3339)}, nil); code != http.StatusBadRequest {
+		t.Errorf("end before start = %d, want 400", code)
+	}
+	if code := admin.call("PATCH", "/tournaments/"+timed.ID, map[string]any{"startsAt": nil, "endsAt": nil, "venue": ""}, &timed); code != http.StatusOK || timed.StartsAt != nil || timed.EndsAt != nil || timed.Venue != "" {
+		t.Errorf("clearing the schedule = %d %+v", code, timed)
+	}
+	if res, err := http.Get(ts.URL + "/api/tournaments/" + timed.ID + "/calendar.ics"); err == nil {
+		res.Body.Close()
+		if res.StatusCode != http.StatusNotFound {
+			t.Errorf("calendar without a start = %d, want 404", res.StatusCode)
+		}
 	}
 
 	// Create a 3-player Swiss chess tournament.

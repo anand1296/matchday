@@ -79,3 +79,11 @@ Demo mode (data kept in one browser) is chosen only when there is plainly no API
 Team balancing deals the scarcest role first (one keeper per team before anything else), then evens out strength with like-for-like swaps between teams (which never upset the role spread or team sizes), minimising the spread of team totals plus half-weight spreads per skill. It restarts from a few different shuffles and keeps the most even result. Over 200 random 20-player cricket squads the worst gap between team averages was 0.4 and the mean 0.2; 240 players balance in about 0.2 s.
 
 Cricket's catalog minimum team size is now 3, so 5- and 6-a-side formats are listed honestly (the servers already allowed teams from 2).
+
+## ADR: Tournament schedule, calendar files and invites
+
+**Decision.** Tournaments have optional `startsAt`, `endsAt` (UTC instants) and `venue` (migration 005, with a database check that an end needs an earlier start). Times are entered as a local day plus start and end times (an end at or before the start means after midnight; a checkbox allows several days) and always shown in the viewer's own time zone; messages sent to others include the zone. Registration must close by the start while it's open, enforced by both servers.
+
+Calendar files come from `GET /tournaments/{id}/calendar.ics` in server mode, because phones open calendar files from a real URL far more reliably than from a blob; demo mode builds the same file in the browser. Google Calendar gets a prefilled link. "Invite players" uses the Web Share API where it exists (phones) and copies the message and link otherwise.
+
+**Not done.** Link previews in chat apps still show the generic Matchday card: per-tournament Open Graph tags would need the server to render each tournament page's `<head>`.
